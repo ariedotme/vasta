@@ -91,6 +91,10 @@ A whiteboard is made with `create_object` (type "Whiteboard"); its elements are 
 `get_object`'s text but in `get_board` ([whiteboards.md](whiteboards.md)). A card names its
 object by id, link or exact title in the board's space.
 
+A dashboard (type "Dashboard") is read through `get_object`: its text lists what it shows, tab by
+tab (a tab's title as a heading, pages as embeds, text tiles as their text), and a `dashboard` line
+counts its tabs and tiles. Agents cannot rearrange one yet ([dashboards.md](dashboards.md)).
+
 ### What the user tells and keeps from agents
 
 Settings › Agents (owners of the space change it) holds, per space:

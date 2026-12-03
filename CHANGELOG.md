@@ -6,6 +6,20 @@ GitHub release page.
 
 ## Unreleased
 
+### Added
+
+- **Dashboards.** A new built-in type: tabs, each a grid of tiles you drag and resize. Tiles hold
+  text of their own, pages and other objects (as a card, one line, their title and properties, or
+  their contents: a page's text you edit in place, a query's live results, a picture), new live
+  queries, today's note, what is on today, and today's habits. Tiles fall into place with no gaps,
+  and one set to fit its contents grows with them, so columns flow like a masonry grid; each can
+  have a color or no frame. Like a whiteboard, a dashboard fills its page with the details beside
+  it, and on a phone its tiles stack in one column.
+- **Home.** Pick a page (a dashboard, ideally) in **Settings › Home**, with the house button on a
+  dashboard, or with **Use as Home** in any page's menu: it becomes the first row of the sidebar,
+  above Calendar, opens with **⌘`** (or **G H**) and is where the app starts. Each person chooses
+  their own, per space. Off until you choose one.
+
 ## 0.14.0 (2026-11-24)
 
 ### Added

@@ -323,8 +323,11 @@ export class AccountService {
     return this.store.memberRole(spaceId, userId) === 'owner'
   }
 
-  /** Change a user's display name, time zone, capture space or inbox preferences; null clears the last three. */
-  updateProfile(userId: Id, changes: { name?: string; timeZone?: string | null; captureSpaceId?: Id | null; inbox?: InboxPreferences | null }): User {
+  /**
+   * Change a user's display name, time zone, capture space, inbox preferences or a space's Home
+   * page; null clears the last four.
+   */
+  updateProfile(userId: Id, changes: { name?: string; timeZone?: string | null; captureSpaceId?: Id | null; inbox?: InboxPreferences | null; home?: { spaceId: Id; objectId: Id | null } }): User {
     const user = this.store.getUser(userId)
     if (!user) throw new AccountError(`unknown user ${userId}`)
     const next: User = { ...user }
@@ -347,6 +350,18 @@ export class AccountService {
       const inbox: InboxPreferences = { ...(label ? { reviewedLabel: label } : {}), ...(changes.inbox?.fadeReviewed === true ? { fadeReviewed: true } : {}) }
       if (Object.keys(inbox).length) next.inbox = inbox
       else delete next.inbox
+    }
+    if (changes.home !== undefined) {
+      const { spaceId, objectId } = changes.home
+      if (!this.canUse(userId, spaceId)) throw new AccountError('the Home page must be in one of your spaces')
+      const home = { ...next.home }
+      // Not checked against the space's objects: one just made on a device may not have synced yet.
+      if (objectId) {
+        if (objectId.length > 200) throw new AccountError('not an object id')
+        home[spaceId] = objectId
+      } else delete home[spaceId]
+      if (Object.keys(home).length) next.home = home
+      else delete next.home
     }
     this.store.putUser(next)
     return next

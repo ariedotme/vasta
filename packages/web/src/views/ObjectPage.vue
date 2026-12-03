@@ -28,6 +28,8 @@ import QueryResults from '../components/QueryResults.vue'
 import ReverseRelations from '../components/ReverseRelations.vue'
 import WeblinkPanel from '../components/WeblinkPanel.vue'
 import WhiteboardCanvas from '../components/whiteboard/WhiteboardCanvas.vue'
+import DashboardGrid from '../components/dashboard/DashboardGrid.vue'
+import { homeId, setHome } from '../lib/home.ts'
 import DocEditor from '../editor/DocEditor.vue'
 import { addSelectOption, dayKey, deleteForeverFlow, deleteObjectFlow, isInSidebar, openDay, pinItems, restoreObjectFlow, tagFromPath } from '../lib/actions.ts'
 import { api, authApi, mediaUrl, serverApi, type InsistentRule } from '../lib/api.ts'
@@ -57,14 +59,14 @@ import { isPhone } from '../lib/viewport.ts'
 
 /**
  * `variant`: 'page' (its own page), 'pane' (the side pane next to another page: no comments or
- * activity, which stay on the page) or 'embedded' (only the text and what links here, inside
- * another page: the calendar's day). What the page's address says comes in as props (router.ts):
+ * activity, which stay on the page), 'embedded' (only the text and what links here, inside
+ * another page: the calendar's day) or 'tile' (only the text: a dashboard's tile). What the page's address says comes in as props (router.ts):
  * `isNew` (just made: the title gets the cursor), `capture` (an item captured into the text to
  * reveal), `cursor` ("<block>:<offset>", from a template) and `block` (a linked block to scroll to).
  */
 const props = defineProps<{
   id: string
-  variant?: 'page' | 'pane' | 'embedded'
+  variant?: 'page' | 'pane' | 'embedded' | 'tile'
   isNew?: boolean
   capture?: string | undefined
   cursor?: string | undefined
@@ -73,7 +75,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ columns: [has: boolean] }>()
 const router = useRouter()
-const embedded = computed(() => props.variant === 'embedded')
+const embedded = computed(() => props.variant === 'embedded' || props.variant === 'tile')
 const inPane = computed(() => props.variant === 'pane')
 /** Somewhere else to go once this object is gone (deleted for good): the pane just closes. */
 const leave = (to: string) => (inPane.value ? closePane() : router.push(to))
@@ -159,6 +161,8 @@ let base: ObjectRecord | undefined
 const textFields = computed(() => Object.fromEntries(richFields.value.map((p) => [p.id, text.value ? { doc: text.value.doc, field: p.id } : undefined])))
 /** A whiteboard's document: the text session, or one over the sync routes without the replica. */
 const isWhiteboard = computed(() => type.value?.system === 'whiteboard')
+/** A dashboard's tabs and tiles live in its document too (DashboardGrid), opened the same way. */
+const isDashboard = computed(() => type.value?.system === 'dashboard')
 const board = shallowRef<TextSession | null>(null)
 const boardFailed = ref(false)
 const boardFull = ref(false)
@@ -196,7 +200,7 @@ watch(
  * (tags, properties, comments, backlinks) in a Details panel beside it, closed unless opened. In
  * the side pane and as a template it stays below the title as before.
  */
-const boardLayout = computed(() => isWhiteboard.value && !embedded.value && !inPane.value && !info.value)
+const boardLayout = computed(() => (isWhiteboard.value || isDashboard.value) && !embedded.value && !inPane.value && !info.value)
 const DETAILS_KEY = 'vasta.board-details'
 const detailsOpen = ref(readFlag(DETAILS_KEY))
 watch(detailsOpen, (open) => writeFlag(DETAILS_KEY, open))
@@ -303,7 +307,7 @@ onMounted(async () => {
   // properties, is among that space's types.
   if (!inPane.value && !embedded.value && workspace.space?.id !== object.value.spaceId) await loadWorkspace(object.value.spaceId)
   if (useReplica()) text.value = await openText(props.id).catch(() => null)
-  if (isWhiteboard.value && !embedded.value) {
+  if ((isWhiteboard.value || isDashboard.value) && !embedded.value) {
     board.value = text.value ?? (await openRemoteText(props.id).catch(() => null))
     boardFailed.value = !board.value
   }
@@ -779,6 +783,16 @@ async function startFrom(template: ObjectRecord) {
           status === 'saved' ? t('object.edited', { when: formatRelative(object.updatedAt), by: '' }) : status === 'saving' ? t('object.saving') : offline ? t('object.notSavedOffline') : t('object.unsaved')
         }}</span>
         <button
+          v-if="isDashboard && !object.deletedAt"
+          class="grid h-8 w-8 shrink-0 place-items-center rounded-lg ring-1 ring-line hover:bg-hover"
+          :class="homeId === object.id ? 'bg-hover text-accent' : 'text-ink-soft'"
+          :aria-pressed="homeId === object.id"
+          :title="homeId === object.id ? t('home.isHome') : t('home.useAsHome')"
+          @click="setHome(homeId === object.id ? null : object.id)"
+        >
+          <AppIcon :fallback="homeId === object.id ? 'ph:house-fill' : 'ph:house'" :size="16" />
+        </button>
+        <button
           class="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm ring-1 ring-line hover:bg-hover"
           :class="detailsOpen ? 'bg-hover text-ink' : 'text-ink-soft'"
           :aria-pressed="detailsOpen"
@@ -870,6 +884,10 @@ async function startFrom(template: ObjectRecord) {
             <button v-if="!object.deletedAt && !info" class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-ink hover:bg-hover" :title="t('object.remindMeTitle')" data-remind-me @click="remindMe">
               <AppIcon fallback="ph:bell-ringing" /> {{ reminderRule ? t('object.reminder') : t('object.remindMe') }}
               <AppIcon v-if="reminderRule" fallback="ph:check" :size="13" class="ml-auto text-accent" />
+            </button>
+            <button v-if="!object.deletedAt && !info" class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-ink hover:bg-hover" :title="t('home.useAsHomeTitle')" @click="setHome(homeId === object.id ? null : object.id), (menuOpen = false)">
+              <AppIcon fallback="ph:house" /> {{ t('home.useAsHome') }}
+              <AppIcon v-if="homeId === object.id" fallback="ph:check" :size="13" class="ml-auto text-accent" />
             </button>
             <button v-if="!object.deletedAt && !info" class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-ink hover:bg-hover" :title="t('object.agentContextTitle')" @click="toggleAgentContext">
               <AppIcon fallback="ph:robot" /> {{ t('object.agentContext') }}
@@ -1086,6 +1104,13 @@ async function startFrom(template: ObjectRecord) {
       </section>
       </Teleport>
 
+      <Teleport v-if="isDashboard && !embedded" defer :to="`#${boardSlot}`" :disabled="!boardLayout">
+        <section :class="boardLayout ? 'absolute inset-0' : '-mx-3 mt-6'">
+          <DashboardGrid v-if="board" :doc="board.doc" :dashboard-id="object.id" :readonly="!!object.deletedAt" :fill="boardLayout" />
+          <div v-else class="grid h-full min-h-40 place-items-center text-sm text-ink-faint">{{ boardFailed ? t('object.boardNeedsConnection') : t('object.boardOpening') }}</div>
+        </section>
+      </Teleport>
+
       <div v-for="(field, index) in richFields" :key="field.id" :class="embedded && index === 0 ? '' : 'mt-8'">
         <h2 v-if="richFields.length > 1 || index > 0" class="mb-2 text-sm font-semibold text-ink-soft">{{ propName(field) }}</h2>
         <DocEditor
@@ -1106,7 +1131,7 @@ async function startFrom(template: ObjectRecord) {
       <TagPanel v-if="isTagObject && !embedded" :tag-id="object.id" />
 
       <template v-if="!info">
-        <BacklinksPanel :object-id="object.id" :title="backlinksTitle" :hide-tagged="isTagObject" />
+        <BacklinksPanel v-if="variant !== 'tile'" :object-id="object.id" :title="backlinksTitle" :hide-tagged="isTagObject" />
         <ObjectActivity v-if="!embedded && !inPane && !day" :object-id="object.id" :type="type" />
       </template>
     </div>

@@ -11,6 +11,7 @@ import { Readable } from 'node:stream'
 import { Zip, ZipDeflate, ZipPassThrough, strToU8 } from 'fflate'
 import {
   BOARD_FIELD,
+  DASHBOARD_FIELD,
   boardToJsonCanvas,
   commentsOf,
   readBoard,
@@ -199,12 +200,12 @@ export function buildExport(store: NodeStore, spaceId: Id, options: { now: strin
     }
     // Text fields: the type's in order, then any others (a board's derived blocks).
     const fields = (type?.properties ?? []).filter((p) => p.kind === 'rich-text').map((p) => [p.id, p.name] as const)
-    for (const key of Object.keys(o.content)) if (!fields.some(([id]) => id === key)) fields.push([key, key === BOARD_FIELD ? 'On the board' : key])
+    for (const key of Object.keys(o.content)) if (!fields.some(([id]) => id === key)) fields.push([key, key === BOARD_FIELD ? 'On the board' : key === DASHBOARD_FIELD ? 'On the dashboard' : key])
     const written = fields.filter(([id]) => o.content[id]?.content.length)
     for (const [id, name] of written) {
       const markdown = rewrite(docToMarkdown(o.content[id], { titleOf: (at) => titleOf(at) ?? '' })).trim()
       if (!markdown) continue
-      if (written.length > 1 || id === BOARD_FIELD) body.push(`## ${name}`)
+      if (written.length > 1 || id === BOARD_FIELD || id === DASHBOARD_FIELD) body.push(`## ${name}`)
       body.push(markdown)
     }
     const comments = commentsOf(o)

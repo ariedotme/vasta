@@ -42,9 +42,44 @@ const META = 'vasta'
  */
 export const BOARD_FIELD = 'whiteboard'
 
+/**
+ * A map in a dashboard's Y.Doc holding its tabs and tiles (@vasta/core dashboard.ts), not a text
+ * field. Like a board's, the object's `content` has a field of this name derived from it.
+ */
+export const DASHBOARD_FIELD = 'dashboard'
+
+/**
+ * A dashboard's text tile keeps its rich text in a fragment of its own, named by this prefix and
+ * the tile's id. These are not fields of the object: their text reaches `content` through the
+ * dashboard's derived field.
+ */
+export const DASHBOARD_TEXT_PREFIX = 'dashboard:'
+
+/** Shared types of a Y.Doc that are not rich-text fields. */
+const isTextField = (name: string) => name !== META && name !== BOARD_FIELD && name !== DASHBOARD_FIELD && !name.startsWith(DASHBOARD_TEXT_PREFIX)
+
 /** Names of the fields a Y.Doc holds text for (empty fragments count as absent). */
 export function textFields(ydoc: Y.Doc): string[] {
-  return [...ydoc.share.keys()].filter((name) => name !== META && name !== BOARD_FIELD && ydoc.getXmlFragment(name).length > 0).sort()
+  return [...ydoc.share.keys()].filter((name) => isTextField(name) && ydoc.getXmlFragment(name).length > 0).sort()
+}
+
+/** One fragment of a Y.Doc as JSON (a dashboard's text tile); undefined when empty. */
+export function readFragment(ydoc: Y.Doc, name: string, schema: Schema = vastaSchema()): JsonDoc | undefined {
+  if (!ydoc.share.has(name)) return undefined
+  const fragment = ydoc.getXmlFragment(name)
+  if (!fragment.length) return undefined
+  const doc = compactDoc(yXmlFragmentToProseMirrorRootNode(fragment, schema).toJSON() as JsonDoc)
+  return doc.content?.length ? doc : undefined
+}
+
+/** Write a fragment that is not a field (a dashboard's text tile), changing as little as possible. */
+export function writeFragment(ydoc: Y.Doc, name: string, doc: JsonDoc | undefined, schema: Schema = vastaSchema()) {
+  const node = doc ? PmNode.fromJSON(schema, doc) : undefined
+  ydoc.transact(() => {
+    const fragment = ydoc.getXmlFragment(name)
+    if (node?.childCount) updateYFragment(ydoc, fragment, node, emptyMeta())
+    else if (fragment.length) fragment.delete(0, fragment.length)
+  })
 }
 
 /**
@@ -74,7 +109,8 @@ export function readContent(ydoc: Y.Doc, schema: Schema = vastaSchema()): Record
  */
 export function writeContent(ydoc: Y.Doc, content: Record<string, JsonDoc>, schema: Schema = vastaSchema(), fields?: Iterable<string>) {
   const names = new Set(fields ?? [...Object.keys(content), ...textFields(ydoc)])
-  names.delete(BOARD_FIELD) // derived from the board's map, never written as text
+  // Derived from the board's or the dashboard's map, never written as text.
+  for (const name of names) if (!isTextField(name)) names.delete(name)
   const nodes = new Map([...names].map((name) => [name, content[name] ? PmNode.fromJSON(schema, content[name]) : undefined]))
   ydoc.transact(() => {
     for (const [name, node] of nodes) {

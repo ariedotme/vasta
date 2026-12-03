@@ -98,6 +98,11 @@ export interface User {
   telegramUserId?: number
   /** How the inbox shows items marked as dealt with (Settings › Inbox). */
   inbox?: InboxPreferences
+  /**
+   * The page each space opens with as Home (above Calendar in the sidebar, ⌘`), by space id; a
+   * space without one has no Home (Settings › Home).
+   */
+  home?: Record<Id, Id>
   createdAt: IsoDateTime
 }
 
@@ -157,7 +162,7 @@ export interface Invite {
 export type SystemTypeKey =
   | 'page' | 'daily-note' | 'tag' | 'collection' | 'query' | 'task'
   | 'weblink' | 'date' | 'image' | 'pdf' | 'audio' | 'video' | 'file' | 'quote' | 'habit'
-  | 'food' | 'recipe' | 'nutrition-goal' | 'sprint' | 'whiteboard'
+  | 'food' | 'recipe' | 'nutrition-goal' | 'sprint' | 'whiteboard' | 'dashboard'
 
 export interface ObjectType {
   id: Id

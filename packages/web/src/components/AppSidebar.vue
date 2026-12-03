@@ -27,6 +27,7 @@ import { openContextMenu, openMenuAt, promptDialog, type MenuItem } from '../lib
 import { logOut, session } from '../lib/session.ts'
 import { isLocalServer, trafficLights } from '../lib/platform.ts'
 import { keysOf, toggleSidebar } from '../lib/shortcuts.ts'
+import { homeId } from '../lib/home.ts'
 import { THEME_ICONS, cycleTheme, theme, type Theme } from '../lib/theme.ts'
 import { lastError, loadWorkspace, primeSummaries, summaryOf, systemType, typesById, ui, workspace } from '../lib/state.ts'
 import { objectColor } from '../lib/tags.ts'
@@ -414,6 +415,10 @@ async function pickType(type: ObjectType) {
     </PopoverMenu>
 
     <nav class="vasta-sidebar-nav flex-1 overflow-y-auto px-2 pb-6 text-sm max-md:text-[15px]" @dragleave="leaveNav" @drop="dropHere">
+      <RouterLink v-if="homeId" :to="`/o/${homeId}`" :class="row(route.path === `/o/${homeId}`)">
+        <AppIcon fallback="ph:house" class="text-ink-soft" /> {{ t('common.home') }}
+        <kbd :class="hint">{{ keysOf('home') }}</kbd>
+      </RouterLink>
       <RouterLink to="/calendar" :class="row(route.path === '/calendar')" :title="t('nav.calendarTooltip', { calendar: keysOf('calendar'), today: keysOf('today') })">
         <AppIcon fallback="ph:calendar-dots" class="text-ink-soft" /> {{ t('common.calendar') }}
         <kbd :class="hint">{{ keysOf('calendar') }}</kbd>

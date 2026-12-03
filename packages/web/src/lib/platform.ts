@@ -9,6 +9,7 @@ import { foodCommand, type ObjectSummary } from '@vasta/core'
 import { router } from '../router.ts'
 import { captureAsks, captureSpace, captureText, completionSource, dayKey, openCapture, openToday, typesOf } from './actions.ts'
 import { authApi } from './api.ts'
+import { openHome } from './home.ts'
 import { foodSourcesOf, previewFoodLine } from './nutrition.ts'
 import { meId, people } from './people.ts'
 import { ui, workspace } from './state.ts'
@@ -180,6 +181,7 @@ const ACTIONS: Record<string, () => unknown> = {
   capture: () => (recording.onCurrentShortcut ? recording.onCurrentShortcut() : (ui.captureOpen = true)),
   today: () => openToday(),
   settings: () => router.push('/settings'),
+  home: () => openHome(),
 }
 
 /** What a browser’s toolbar would do: back, forward and reload (the app window has none); and Settings. */

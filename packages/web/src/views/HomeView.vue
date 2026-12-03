@@ -1,16 +1,19 @@
 <script setup lang="ts">
-// Opens the first pinned item that still opens, like a start page; falls back to a short welcome.
+// Opens the space's Home when it has one, else the first pinned item that still opens, like a start
+// page; falls back to a short welcome.
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { openToday, sidebarItemPath } from '../lib/actions.ts'
 import { t } from '../lib/i18n.ts'
 import { typesById, ui, workspace } from '../lib/state.ts'
 import { firstOpenItem } from '../lib/view-pins.ts'
+import { homeId } from '../lib/home.ts'
 import AppIcon from '../components/AppIcon.vue'
 
 const router = useRouter()
 
 onMounted(() => {
+  if (homeId.value) return void router.replace(`/o/${homeId.value}`)
   const first = firstOpenItem(typesById.value, workspace.space?.sidebar[0]?.items ?? [])
   if (first) void router.replace(sidebarItemPath(first))
 })

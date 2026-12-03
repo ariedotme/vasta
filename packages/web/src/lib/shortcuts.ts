@@ -1,11 +1,12 @@
 // The app's keyboard shortcuts, in one place: the handler installed by App.vue, the list the
-// shortcuts dialog (⌘/) shows, and the hints in the sidebar and ⌘K. ⌘1–3 (the sidebar's top rows,
-// in order) and ⌘D (today, "day") work while typing too; "G then a letter" (as in Linear or GitHub)
+// shortcuts dialog (⌘/) shows, and the hints in the sidebar and ⌘K. ⌘` (Home, when the space has
+// one), ⌘1–3 (the sidebar's rows below it, in order) and ⌘D (today, "day") work while typing too; "G then a letter" (as in Linear or GitHub)
 // only outside text fields, and also in a browser tab, where ⌘1–3 switch tabs; so does Esc for the
 // side pane. ⌘K lives in CommandPalette, the desktop app's ⌘[ ⌘] ⌘, in platform.ts.
 import { router } from '../router.ts'
 import type { MessageKey } from '../locales/en.ts'
 import { openToday } from './actions.ts'
+import { openHome } from './home.ts'
 import { closePane, paneObjectId } from './open.ts'
 import { systemType, ui, workspace } from './state.ts'
 
@@ -22,7 +23,8 @@ export interface Shortcut {
   alt?: string[]
 }
 
-export const GO: Record<'today' | 'inbox' | 'calendar' | 'tasks', { path?: string; run: () => unknown }> = {
+export const GO: Record<'home' | 'today' | 'inbox' | 'calendar' | 'tasks', { path?: string; run: () => unknown }> = {
+  home: { run: () => openHome() },
   today: { run: () => openToday() },
   inbox: { path: '/inbox', run: () => router.push('/inbox') },
   calendar: { path: '/calendar', run: () => router.push('/calendar') },
@@ -33,6 +35,7 @@ export const SHORTCUTS: { group: MessageKey; items: Shortcut[] }[] = [
   {
     group: 'shortcuts.group.goto',
     items: [
+      { id: 'home', label: 'common.home', keys: [`${mod}\``], alt: ['G', 'H'] },
       { id: 'calendar', label: 'common.calendar', keys: [`${mod}1`], alt: ['G', 'C'] },
       { id: 'inbox', label: 'common.inbox', keys: [`${mod}2`], alt: ['G', 'I'] },
       { id: 'tasks', label: 'common.tasks', keys: [`${mod}3`], alt: ['G', 'K'] },
@@ -78,7 +81,9 @@ function onKey(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing || !workspace.ready) return
   const command = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
   if (command && !event.altKey && !event.shiftKey) {
-    const run = ({ Digit1: GO.calendar.run, Digit2: GO.inbox.run, Digit3: GO.tasks.run, KeyD: GO.today.run, Backslash: toggleSidebar, Slash: () => (ui.shortcutsOpen = !ui.shortcutsOpen) } as Record<string, () => unknown>)[event.code]
+    // ⌘` by the key's place (above Tab), or by what it types on layouts that put ` elsewhere.
+    const code = event.key === '`' ? 'Backquote' : event.code
+    const run = ({ Backquote: GO.home.run, Digit1: GO.calendar.run, Digit2: GO.inbox.run, Digit3: GO.tasks.run, KeyD: GO.today.run, Backslash: toggleSidebar, Slash: () => (ui.shortcutsOpen = !ui.shortcutsOpen) } as Record<string, () => unknown>)[code]
     if (!run) return
     event.preventDefault()
     void run()
@@ -98,7 +103,7 @@ function onKey(event: KeyboardEvent) {
   }
   if (Date.now() - pendingG > 1200) return
   pendingG = 0
-  const run = ({ t: GO.today.run, i: GO.inbox.run, c: GO.calendar.run, k: GO.tasks.run, s: () => router.push('/settings') } as Record<string, () => unknown>)[key]
+  const run = ({ h: GO.home.run, t: GO.today.run, i: GO.inbox.run, c: GO.calendar.run, k: GO.tasks.run, s: () => router.push('/settings') } as Record<string, () => unknown>)[key]
   if (!run) return
   event.preventDefault()
   void run()

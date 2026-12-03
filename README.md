@@ -286,6 +286,7 @@ extensions/browser/      "Save to Vasta" browser extension
 - [Sync](docs/sync.md): how local-first sync works
 - [Export](docs/export.md): a space as Markdown, JSON and its files, to keep or take elsewhere
 - [Whiteboards](docs/whiteboards.md): boards of object cards, text and arrows, and how they sync
+- [Dashboards and Home](docs/dashboards.md): tabs of tiles in a grid, and the page a space opens with
 - [Import](docs/import.md): bringing your notes over from Capacities
 
 The server also describes its capture API at `/api/openapi.json` (OpenAPI 3.1).

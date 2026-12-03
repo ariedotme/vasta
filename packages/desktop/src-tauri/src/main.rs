@@ -877,13 +877,16 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<()> {
             &PredefinedMenuItem::select_all(app, None)?,
         ],
     )?;
+    // Home takes ⌘`, which macOS would otherwise spend cycling the app's windows: a menu's key
+    // comes first. The web app opens Home only when the space has one.
+    let go = Submenu::with_items(app, "Go", true, &[&MenuItem::with_id(app, "app-home", "Home", true, Some("Cmd+Backquote"))?])?;
     let window = Submenu::with_items(
         app,
         "Window",
         true,
         &[&PredefinedMenuItem::minimize(app, None)?, &PredefinedMenuItem::maximize(app, None)?, &PredefinedMenuItem::fullscreen(app, None)?, &separator()?, &PredefinedMenuItem::close_window(app, None)?],
     )?;
-    app.set_menu(Menu::with_items(app, &[&vasta, &edit, &window])?)?;
+    app.set_menu(Menu::with_items(app, &[&vasta, &edit, &go, &window])?)?;
     Ok(())
 }
 
@@ -970,6 +973,7 @@ fn main() {
         )
         .on_menu_event(|app, event| match event.id.as_ref() {
             "app-settings" => web_action(app, "settings"),
+            "app-home" => web_action(app, "home"),
             "app-close" => close_windows(app),
             "app-quit" => app.exit(0),
             _ => {}

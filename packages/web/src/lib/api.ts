@@ -296,6 +296,8 @@ export interface ProfileInput {
   captureSpaceId?: Id | null
   /** null: the defaults ("Reviewed", not faded). */
   inbox?: InboxPreferences | null
+  /** The page a space opens as Home; objectId null turns Home off there. */
+  home?: { spaceId: Id; objectId: Id | null }
 }
 
 export const authApi = {

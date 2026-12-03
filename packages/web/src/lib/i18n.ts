@@ -146,6 +146,7 @@ const BUILTIN_TYPE_KEYS: Record<SystemTypeKey, { one: MessageKey; other: Message
   file: { one: 'builtin.type.file.one', other: 'builtin.type.file.other' },
   habit: { one: 'builtin.type.habit.one', other: 'builtin.type.habit.other' },
   whiteboard: { one: 'builtin.type.whiteboard.one', other: 'builtin.type.whiteboard.other' },
+  dashboard: { one: 'builtin.type.dashboard.one', other: 'builtin.type.dashboard.other' },
   quote: { one: 'builtin.type.quote.one', other: 'builtin.type.quote.other' },
   food: { one: 'builtin.type.food.one', other: 'builtin.type.food.other' },
   recipe: { one: 'builtin.type.recipe.one', other: 'builtin.type.recipe.other' },

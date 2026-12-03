@@ -336,6 +336,13 @@ describe('accounts', () => {
     expect(store.getUser(arie.id)!.inbox).toEqual({ reviewedLabel: 'Triaged', fadeReviewed: true })
     await put({ inbox: { reviewedLabel: '  ', fadeReviewed: false } })
     expect(store.getUser(arie.id)!.inbox).toBeUndefined()
+
+    // Home: a page per space, only in the user's own spaces; null turns it off.
+    expect(await (await put({ home: { spaceId: 'old', objectId: 'dash-1' } })).json()).toMatchObject({ home: { old: 'dash-1' } })
+    expect((await put({ home: { spaceId: store.listUserSpaces(ana.id)[0]!.id, objectId: 'dash-2' } })).status).toBe(400)
+    expect(store.getUser(arie.id)!.home).toEqual({ old: 'dash-1' })
+    await put({ home: { spaceId: 'old', objectId: null } })
+    expect(store.getUser(arie.id)!.home).toBeUndefined()
   })
 
   it('creates spaces and manages members; only owners manage, anyone may leave', async () => {

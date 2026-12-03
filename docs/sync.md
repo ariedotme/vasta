@@ -74,7 +74,8 @@ with garbage collection on: the server keeps no history.
 
 A whiteboard's elements live in the same document, in a `Y.Map` named `whiteboard` beside the text
 fragments, and sync with it; `objects.content.whiteboard` is derived from that map
-([whiteboards.md](whiteboards.md)).
+([whiteboards.md](whiteboards.md)). A dashboard's tabs and tiles do the same in a map named
+`dashboard`, its text tiles in fragments named `dashboard:<tile id>` ([dashboards.md](dashboards.md)).
 
 Every `putObject` goes through the Y.Doc: the fields whose JSON changed are diffed into their
 fragment (`updateYFragment`), so unchanged blocks keep their Yjs items and concurrent edits

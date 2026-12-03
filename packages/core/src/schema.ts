@@ -27,6 +27,8 @@ export const ADDED_COLUMNS: { table: string; column: string; definition: string 
   { table: 'objects', column: 'parent_id', definition: 'TEXT' },
   // JSON InboxPreferences (Settings › Inbox).
   { table: 'users', column: 'inbox', definition: 'TEXT' },
+  // JSON User.home: each space's Home page, by space id.
+  { table: 'users', column: 'home', definition: 'TEXT' },
   // JSON NutritionSettings: food tracking turned on, and the space's meals.
   { table: 'spaces', column: 'nutrition', definition: 'TEXT' },
   // JSON SprintSettings: sprints turned on, and what the space calls them.

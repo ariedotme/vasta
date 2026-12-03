@@ -104,6 +104,7 @@ import {
   jsonCanvasToElements,
   parseMermaidFlowchart,
   readBoard,
+  readDashboard,
   lineDash,
   lineEnds,
   removeBoardElements,
@@ -732,8 +733,16 @@ export class AgentTools {
       ...this.foodFacts(object),
       text,
       ...(type?.system === 'whiteboard' ? { board: `${readBoard(this.store.loadText(object.id) ?? new Y.Doc()).length} elements; read them with get_board, change them with edit_board` } : {}),
+      ...(type?.system === 'dashboard' ? { dashboard: this.dashboardFacts(object.id) } : {}),
       ...(backlinks.length ? { backlinks } : {}),
     }
+  }
+
+  /** A dashboard's tabs and tiles in a line; its text (above) holds the tiles in reading order. */
+  private dashboardFacts(id: Id): string {
+    const { tabs, tiles } = readDashboard(this.store.loadText(id) ?? new Y.Doc())
+    const names = tabs.map((tab) => tab.title?.trim() || 'untitled')
+    return `${tabs.length} tab${tabs.length === 1 ? '' : 's'} (${names.join(', ')}), ${tiles.length} tile${tiles.length === 1 ? '' : 's'}; its text lists the pages and text it shows, tab by tab (a tab's title as a heading); it is changed in the app`
   }
 
   // Whiteboards ---------------------------------------------------------------------------------

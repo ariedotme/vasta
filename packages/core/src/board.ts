@@ -11,6 +11,7 @@
 import { BOARD_FIELD, Y, normalizeDoc, readContent, type JsonDoc } from '@vasta/editor-schema/yjs'
 import { newId } from './ids.ts'
 import type { ColorName, Doc, DocNode, Id, ObjectRecord } from './model.ts'
+import { DASHBOARD_FIELD, dashboardContent, hasDashboard } from './dashboard.ts'
 import { rankBetween } from './rank.ts'
 import { textToBlocks } from './text-doc.ts'
 
@@ -473,11 +474,16 @@ export function boardContent(elements: BoardElement[]): Doc | undefined {
   return content.length ? { type: 'doc', content } : undefined
 }
 
-/** An object's rich text read from its Y.Doc: the text fields, and a board's blocks when it has one. */
+/**
+ * An object's rich text read from its Y.Doc: the text fields, and a board's or a dashboard's blocks
+ * when it has one.
+ */
 export function contentOfText(ydoc: Y.Doc): ObjectRecord['content'] {
   const content = readContent(ydoc) as ObjectRecord['content']
   const board = hasBoard(ydoc) ? boardContent(readBoard(ydoc)) : undefined
   // As the editor would save it, so comparing it with a stored copy finds no change.
   if (board) content[BOARD_FIELD] = normalizeDoc(board as JsonDoc) as Doc
+  const dashboard = hasDashboard(ydoc) ? dashboardContent(ydoc) : undefined
+  if (dashboard) content[DASHBOARD_FIELD] = normalizeDoc(dashboard as JsonDoc) as Doc
   return content
 }

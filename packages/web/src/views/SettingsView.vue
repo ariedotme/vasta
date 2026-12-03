@@ -10,6 +10,7 @@ import DesktopSettings from '../components/settings/DesktopSettings.vue'
 import DeviceSettings from '../components/settings/DeviceSettings.vue'
 import ImportSettings from '../components/settings/ImportSettings.vue'
 import InboxSettings from '../components/settings/InboxSettings.vue'
+import HomeSettings from '../components/settings/HomeSettings.vue'
 import NutritionSettings from '../components/settings/NutritionSettings.vue'
 import SnippetSettings from '../components/settings/SnippetSettings.vue'
 import SprintSettings from '../components/settings/SprintSettings.vue'
@@ -89,6 +90,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll))
       <AppearanceSettings />
       <AccountSettings />
       <SpaceSettings />
+      <HomeSettings />
       <ObjectTypesSettings />
       <ServerAccountsSettings />
       <ImportSettings />
