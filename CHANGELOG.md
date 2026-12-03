@@ -6,6 +6,8 @@ GitHub release page.
 
 ## Unreleased
 
+## 0.15.0 (2026-12-03)
+
 ### Added
 
 - **Dashboards.** A new built-in type: tabs, each a grid of tiles you drag and resize. Tiles hold
