@@ -6,7 +6,7 @@ import { addDays, habitStats, habitTarget, habitUnit, isHabitDone, isHabitPaused
 import { dayKey } from '../lib/actions.ts'
 import { swatchClasses } from '../lib/colors.ts'
 import { habitColor, useFoodHabits } from '../lib/habits.ts'
-import { locale, t } from '../lib/i18n.ts'
+import { formatLocale, t } from '../lib/i18n.ts'
 import { isPhone } from '../lib/viewport.ts'
 import AppIcon from './AppIcon.vue'
 import HabitCheck from './HabitCheck.vue'
@@ -17,7 +17,7 @@ const emit = defineEmits<{ menu: [event: MouseEvent, object: ObjectSummary] }>()
 
 const today = dayKey()
 const days = computed(() => Array.from({ length: isPhone.value ? 7 : 14 }, (_, i) => addDays(today, i - (isPhone.value ? 6 : 13))))
-const weekday = computed(() => new Intl.DateTimeFormat(locale.value, { weekday: 'narrow', timeZone: 'UTC' }))
+const weekday = computed(() => new Intl.DateTimeFormat(formatLocale.value, { weekday: 'narrow', timeZone: 'UTC' }))
 const utc = (day: string) => new Date(`${day}T00:00:00.000Z`)
 
 const habits = useFoodHabits(toRef(props, 'habits'))

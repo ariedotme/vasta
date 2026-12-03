@@ -23,6 +23,7 @@ import BoardCardProperties from '../whiteboard/BoardCardProperties.vue'
 import BoardEmbed from '../whiteboard/BoardEmbed.vue'
 import TileAgenda from './TileAgenda.vue'
 import TileDaily from './TileDaily.vue'
+import TileInbox from './TileInbox.vue'
 
 const props = defineProps<{
   tile: DashboardTile
@@ -58,6 +59,7 @@ const framed = computed(() => !props.tile.bare && !ownFrame.value)
 const header = computed(() => {
   if (props.tile.kind === 'agenda') return { icon: 'ph:clock', title: t('dashboard.tile.agenda') }
   if (props.tile.kind === 'daily') return { icon: 'ph:calendar-check', title: t('dashboard.tile.daily') }
+  if (props.tile.kind === 'inbox') return { icon: 'ph:tray', title: t('common.inbox') }
   if (props.tile.kind === 'object' && (contents.value === 'text' || contents.value === 'board') && props.summary) return { icon: undefined, title: displayTitle(props.summary, props.type) }
   return undefined
 })
@@ -109,6 +111,7 @@ const today = dayKey()
         <HabitChecklist v-else-if="tile.kind === 'habits'" :day="today" variant="column" class="p-3" />
         <TileAgenda v-else-if="tile.kind === 'agenda'" />
         <TileDaily v-else-if="tile.kind === 'daily'" />
+        <TileInbox v-else-if="tile.kind === 'inbox'" />
 
         <template v-else-if="tile.kind === 'object'">
           <div v-if="!summary" class="grid h-full min-h-16 place-items-center rounded-xl border border-dashed border-line-strong text-sm text-ink-faint">{{ t('dashboard.missingObject') }}</div>

@@ -3,7 +3,7 @@
 // on the device and sync later; without it, nobody should take an edit for saved. Quieter, while
 // a new device makes its first copy of a big space.
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { locale, t } from '../lib/i18n.ts'
+import { formatLocale, t } from '../lib/i18n.ts'
 import { offline, probe } from '../lib/network.ts'
 import { pokeReplica, replica, useReplica } from '../lib/replica.ts'
 import { isDesktop, updateApp } from '../lib/platform.ts'
@@ -38,7 +38,7 @@ watch(
   { immediate: true }
 )
 onBeforeUnmount(() => clearTimeout(fillTimer))
-const count = (n: number) => n.toLocaleString(locale.value)
+const count = (n: number) => n.toLocaleString(formatLocale.value)
 
 </script>
 

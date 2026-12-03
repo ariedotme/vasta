@@ -1,5 +1,5 @@
 import { channelIcon, type DateValue, type ObjectSummary, type ObjectType } from '@vasta/core'
-import { locale, t, type MessageKey } from './i18n.ts'
+import { formatLocale, t, type MessageKey } from './i18n.ts'
 import { tagAncestors } from './tags.ts'
 
 interface Formatters {
@@ -14,7 +14,7 @@ interface Formatters {
 const formatterCache = new Map<string, Formatters>()
 
 function formatters(): Formatters {
-  const tag = locale.value
+  const tag = formatLocale.value
   let entry = formatterCache.get(tag)
   if (!entry) {
     entry = {

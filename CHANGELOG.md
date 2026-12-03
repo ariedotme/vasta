@@ -11,14 +11,19 @@ GitHub release page.
 - **Dashboards.** A new built-in type: tabs, each a grid of tiles you drag and resize. Tiles hold
   text of their own, pages and other objects (as a card, one line, their title and properties, or
   their contents: a page's text you edit in place, a query's live results, a picture), new live
-  queries, today's note, what is on today, and today's habits. Tiles fall into place with no gaps,
-  and one set to fit its contents grows with them, so columns flow like a masonry grid; each can
-  have a color or no frame. Like a whiteboard, a dashboard fills its page with the details beside
+  queries, today's note, what is on today, today's habits, and the inbox (marked reviewed in
+  place). Tiles fall into place with no gaps, and one set to fit its contents grows with them, so
+  columns flow like a masonry grid; each can have a color or no frame. Like a whiteboard, a dashboard fills its page with the details beside
   it, and on a phone its tiles stack in one column.
 - **Home.** Pick a page (a dashboard, ideally) in **Settings › Home**, with the house button on a
   dashboard, or with **Use as Home** in any page's menu: it becomes the first row of the sidebar,
   above Calendar, opens with **⌘`** (or **G H**) and is where the app starts. Each person chooses
   their own, per space. Off until you choose one.
+- **Regional formats apart from the language** ([#88](https://github.com/ariedotme/vasta/issues/88)).
+  **Settings › Appearance › Formats** chooses, on each device, the region dates, times and numbers
+  follow (British English with an English interface, say), a 12- or 24-hour clock, and the day
+  weeks start on: in the calendar, the mini month, date pickers, weekday choices and habit charts.
+  Left alone, formats follow the browser's own variant of the language (en-GB rather than en-US).
 
 ## 0.14.0 (2026-11-24)
 

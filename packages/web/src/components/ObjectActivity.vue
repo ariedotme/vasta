@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { ActivityEntry, Id, ObjectType, PropertyDef } from '@vasta/core'
 import { api } from '../lib/api.ts'
 import { formatDate, formatRelative } from '../lib/format.ts'
-import { locale, propName, t, typeName } from '../lib/i18n.ts'
+import { formatLocale, propName, t, typeName } from '../lib/i18n.ts'
 import { onChange } from '../lib/events.ts'
 import { personName } from '../lib/people.ts'
 import { typesById } from '../lib/state.ts'
@@ -111,7 +111,7 @@ const visible = computed(() => entries.value.slice(0, shown.value))
                 </template>
               </span>
             </template>
-            <span class="ml-1 whitespace-nowrap text-xs text-ink-faint" :title="new Date(entry.at).toLocaleString(locale)">{{ formatRelative(entry.at) }}</span>
+            <span class="ml-1 whitespace-nowrap text-xs text-ink-faint" :title="new Date(entry.at).toLocaleString(formatLocale)">{{ formatRelative(entry.at) }}</span>
           </div>
         </li>
       </ol>

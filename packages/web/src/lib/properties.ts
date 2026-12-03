@@ -1,7 +1,7 @@
 import { newId } from '@vasta/core'
 import { evaluateFormula, type FormulaSubject, type FormulaValue, type PropertyDef } from '@vasta/core'
 import { formatDate } from './format.ts'
-import { locale, t } from './i18n.ts'
+import { formatLocale, t } from './i18n.ts'
 import { queryContext } from './query.ts'
 
 const KIND_SPECS: { kind: PropertyDef['kind']; icon: string }[] = [
@@ -44,7 +44,7 @@ export function formulaValue(object: FormulaSubject, def: PropertyDef): FormulaV
 
 const numberFormats = new Map<string, Intl.NumberFormat>()
 function numberFormat() {
-  const loc = locale.value
+  const loc = formatLocale.value
   let fmt = numberFormats.get(loc)
   if (!fmt) {
     fmt = new Intl.NumberFormat(loc, { maximumFractionDigits: 6 })

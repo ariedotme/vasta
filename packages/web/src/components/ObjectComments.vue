@@ -7,7 +7,7 @@ import type { Id, ObjectRecord } from '@vasta/core'
 import { addComment, commentsOf, deleteComment, editComment } from '@vasta/core'
 import { api } from '../lib/api.ts'
 import { formatRelative } from '../lib/format.ts'
-import { locale, t } from '../lib/i18n.ts'
+import { formatLocale, t } from '../lib/i18n.ts'
 import { mod } from '../lib/shortcuts.ts'
 import { meId, people, personName, sharedSpace } from '../lib/people.ts'
 import { lastError, primeFromObject } from '../lib/state.ts'
@@ -160,7 +160,7 @@ function pieces(text: string): Piece[] {
         <div class="min-w-0 flex-1">
           <div class="flex items-baseline gap-2 text-sm">
             <span class="font-medium">{{ personName(comment.author) }}</span>
-            <span class="text-xs text-ink-faint" :title="new Date(comment.at).toLocaleString(locale)">{{ formatRelative(comment.at) }}<template v-if="comment.editedAt">{{ t('comments.edited') }}</template></span>
+            <span class="text-xs text-ink-faint" :title="new Date(comment.at).toLocaleString(formatLocale)">{{ formatRelative(comment.at) }}<template v-if="comment.editedAt">{{ t('comments.edited') }}</template></span>
             <span v-if="comment.author === meId() && editing !== comment.id" class="ml-auto flex gap-0.5 opacity-0 group-hover/comment:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
               <button class="rounded-md p-1 text-ink-faint hover:bg-hover hover:text-ink" :title="t('comments.edit')" @click="startEdit(comment.id, comment.text)"><AppIcon fallback="ph:pencil-simple" :size="13" /></button>
               <button class="rounded-md p-1 text-ink-faint hover:bg-hover hover:text-red-600" :title="t('common.delete')" @click="remove(comment.id)"><AppIcon fallback="ph:trash" :size="13" /></button>

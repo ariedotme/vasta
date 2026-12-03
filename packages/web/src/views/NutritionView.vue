@@ -19,7 +19,7 @@ import {
 } from '@vasta/core'
 import { createObject, dayKey } from '../lib/actions.ts'
 import { formatLongDay } from '../lib/format.ts'
-import { locale, t, tc } from '../lib/i18n.ts'
+import { formatLocale, t, tc } from '../lib/i18n.ts'
 import { dailyNotesBetween, formatGrams, formatKcal, nutrientColor, nutritionOn, nutritionTypeId, setNutrition, useGoals } from '../lib/nutrition.ts'
 import { onChange } from '../lib/events.ts'
 import { lastError, systemType, workspace } from '../lib/state.ts'
@@ -51,9 +51,9 @@ const stop = onChange((event) => {
 })
 onBeforeUnmount(() => (stop(), clearTimeout(timer)))
 
-const short = computed(() => new Intl.DateTimeFormat(locale.value, { day: 'numeric', timeZone: 'UTC' }))
-const weekdayShort = computed(() => new Intl.DateTimeFormat(locale.value, { weekday: 'short', timeZone: 'UTC' }))
-const shortDay = computed(() => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))
+const short = computed(() => new Intl.DateTimeFormat(formatLocale.value, { day: 'numeric', timeZone: 'UTC' }))
+const weekdayShort = computed(() => new Intl.DateTimeFormat(formatLocale.value, { weekday: 'short', timeZone: 'UTC' }))
+const shortDay = computed(() => new Intl.DateTimeFormat(formatLocale.value, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))
 const at = (day: string) => new Date(`${day}T00:00:00.000Z`)
 const toBar = (d: NutritionDay, label: string): Bar => ({
   key: d.day,

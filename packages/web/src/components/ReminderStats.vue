@@ -4,7 +4,7 @@
 // the reasons given for "Not today", and a hint when it seems too much or too easy to ignore.
 import { computed } from 'vue'
 import type { NagOutcome, RuleStats } from '../lib/api.ts'
-import { locale, t, tc } from '../lib/i18n.ts'
+import { formatLocale, t, tc } from '../lib/i18n.ts'
 import type { MessageKey } from '../locales/en.ts'
 
 const props = defineProps<{ stats: RuleStats; compact?: boolean }>()
@@ -29,7 +29,7 @@ const NAME_KEYS: Record<NagOutcome | 'open', MessageKey> = {
   ignored: 'reminders.outcome.ignored',
   open: 'reminders.outcome.open',
 }
-const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', month: 'short' })
+const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(formatLocale.value, { weekday: 'short', day: 'numeric', month: 'short' })
 
 const closed = computed(() => props.stats.total - props.stats.open)
 const parts = computed(() => {

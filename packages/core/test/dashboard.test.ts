@@ -83,6 +83,7 @@ describe('dashboards in a Y.Doc', () => {
     const [a, b] = addTiles(doc, [
       { kind: 'habits', tab: 'nowhere', x: 0, y: 0, w: 4, h: 10 },
       { kind: 'agenda', tab, x: 0, y: 0, w: 4, h: 10 },
+      { kind: 'inbox', tab, x: 4, y: 0, w: 4, h: 10 },
     ])
     expect(readDashboard(doc).tiles.find((t) => t.id === a)!.tab).toBe(FIRST_TAB)
     removeFromDashboard(doc, [tab])

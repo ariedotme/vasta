@@ -6,7 +6,7 @@ import type { OccurrenceScope } from '@vasta/core/calendar'
 import { api } from './api.ts'
 import { dayKey, setProperty } from './actions.ts'
 import { movedEntryTimes } from './calendar-tasks.ts'
-import { locale, t, tc } from './i18n.ts'
+import { firstWeekday, formatLocale, t, tc } from './i18n.ts'
 import { choiceDialog } from './overlays.ts'
 import { primeFromObject } from './state.ts'
 
@@ -21,23 +21,11 @@ export const CALENDAR_VIEWS: { id: CalendarView; readonly label: string; short: 
 
 export const viewerTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-function firstWeekdayFor(loc: string): number {
-  try {
-    const info = new Intl.Locale(loc) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } }
-    const firstDay = info.getWeekInfo?.().firstDay ?? info.weekInfo?.firstDay
-    if (firstDay) return firstDay % 7
-  } catch {}
-  return 0
-}
-
-/** 0 = Sunday … 6 = Saturday, from the locale when the browser knows it. */
-export const firstWeekday: number = firstWeekdayFor(typeof navigator !== 'undefined' ? navigator.language : 'en')
-
 /** Weekday of a day, 0 = Sunday. */
 export const weekdayOf = (day: string) => new Date(`${day}T00:00:00.000Z`).getUTCDay()
 
 export function startOfWeek(day: string): string {
-  return addDays(day, -((weekdayOf(day) - firstWeekdayFor(locale.value) + 7) % 7))
+  return addDays(day, -((weekdayOf(day) - firstWeekday.value + 7) % 7))
 }
 
 export const monthOf = (day: string) => day.slice(0, 7)
@@ -78,7 +66,7 @@ interface CalendarFormatters {
 }
 const formatterCache = new Map<string, CalendarFormatters>()
 function formatters(): CalendarFormatters {
-  const loc = locale.value
+  const loc = formatLocale.value
   let entry = formatterCache.get(loc)
   if (!entry) {
     entry = {

@@ -43,9 +43,9 @@ export type TileView = (typeof TILE_VIEWS)[number]
 
 /**
  * What a tile holds: an object of the space, text of its own, or one of the app's own panels
- * (today's daily note, today's habits, what is on today).
+ * (today's daily note, today's habits, what is on today, the inbox).
  */
-export const TILE_KINDS = ['object', 'text', 'daily', 'habits', 'agenda'] as const
+export const TILE_KINDS = ['object', 'text', 'daily', 'habits', 'agenda', 'inbox'] as const
 export type TileKind = (typeof TILE_KINDS)[number]
 
 interface TileBase {
@@ -76,7 +76,7 @@ export interface TextTile extends TileBase {
   kind: 'text'
 }
 export interface PanelTile extends TileBase {
-  kind: 'daily' | 'habits' | 'agenda'
+  kind: 'daily' | 'habits' | 'agenda' | 'inbox'
 }
 export type DashboardTile = ObjectTile | TextTile | PanelTile
 
@@ -99,6 +99,7 @@ const FIELDS: Record<TileKind | 'tab', Record<string, Shape>> = {
   daily: PLACED,
   habits: PLACED,
   agenda: PLACED,
+  inbox: PLACED,
 }
 const CHOICES: Record<string, readonly string[]> = { view: TILE_VIEWS }
 

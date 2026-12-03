@@ -5,7 +5,7 @@
 import { computed, ref, watch } from 'vue'
 import { isNutritionOn } from '@vasta/core'
 import { authApi, type AutoReminderStyle, type InsistentRule, type NagView, type SpaceReminders } from '../../lib/api.ts'
-import { locale, t } from '../../lib/i18n.ts'
+import { formatLocale, t, weekdayOrder } from '../../lib/i18n.ts'
 import { CHANNELS, ladderText, openReminderEditor, whenText } from '../../lib/insistent.ts'
 import { desktop } from '../../lib/platform.ts'
 import { summaryOf, systemType, workspace } from '../../lib/state.ts'
@@ -55,7 +55,7 @@ const MEAL_LEADS = computed<{ value: number | null; label: string }[]>(() => [
   { value: 120, label: t('settings.reminders.mealAfter120') },
 ])
 const WEEKDAYS = computed(() => {
-  const fmt = new Intl.DateTimeFormat(locale.value, { weekday: 'long', timeZone: 'UTC' })
+  const fmt = new Intl.DateTimeFormat(formatLocale.value, { weekday: 'long', timeZone: 'UTC' })
   return Array.from({ length: 7 }, (_, i) => {
     const label = fmt.format(new Date(Date.UTC(2024, 0, 7 + i)))
     return label.charAt(0).toUpperCase() + label.slice(1)
@@ -290,7 +290,7 @@ const anyTakeover = computed(() => {
             </label>
             <template v-if="auto.food.week">
               <select v-model="auto.food.week.day" :class="field" class="!mt-0 !w-36" :disabled="saving" :aria-label="t('settings.reminders.weekSummaryDayAria')" @change="saveAuto">
-                <option v-for="(name, index) in WEEKDAYS" :key="index" :value="index">{{ name }}</option>
+                <option v-for="index in weekdayOrder" :key="index" :value="index">{{ WEEKDAYS[index] }}</option>
               </select>
               {{ t('settings.reminders.weekSummaryAt') }}
               <input v-model="auto.food.week.at" type="time" :class="field" class="!mt-0 !w-36" :disabled="saving" :aria-label="t('settings.reminders.weekSummaryTimeAria')" @change="saveAuto" />

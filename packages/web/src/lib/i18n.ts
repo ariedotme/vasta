@@ -65,6 +65,104 @@ export const detectedLocale = ref<Locale>(detectLocale())
 export const language = ref<LanguageChoice>(storedChoice())
 export const locale = computed<Locale>(() => (language.value === 'auto' ? detectedLocale.value : language.value))
 
+// ---------------------------------------------------------------------------
+// Regional formats, apart from the language (on this device too): which conventions dates, times
+// and numbers follow, whether clocks run 12 or 24 hours, and which day a week starts on. Each one
+// follows the one before it unless chosen: the format locale the language (or the browser's own
+// regional variant of it, en-GB for an English interface in a British browser), the clock and the
+// week that locale.
+
+export const REGION_KEY = 'vasta.region'
+export const HOUR_CYCLE_KEY = 'vasta.hour-cycle'
+export const WEEK_START_KEY = 'vasta.week-start'
+
+export type HourCycleChoice = 'auto' | 'h12' | 'h23'
+export type WeekStartChoice = 'auto' | 'sunday' | 'monday' | 'saturday'
+const WEEK_STARTS: Record<Exclude<WeekStartChoice, 'auto'>, number> = { sunday: 0, monday: 1, saturday: 6 }
+
+/** Regions offered for formats, besides following the language. */
+export const REGIONS = [
+  'en-US', 'en-GB', 'en-AU', 'en-CA', 'en-IE', 'en-IN', 'en-NZ', 'en-ZA',
+  'de-DE', 'de-AT', 'de-CH', 'fr-FR', 'fr-CA', 'fr-CH', 'it-IT', 'nl-NL', 'nl-BE', 'es-ES', 'es-MX', 'es-AR',
+  'pt-BR', 'pt-PT', 'sv-SE', 'da-DK', 'nb-NO', 'fi-FI', 'pl-PL', 'cs-CZ', 'hu-HU', 'ro-RO', 'el-GR', 'tr-TR',
+  'ru-RU', 'uk-UA', 'he-IL', 'ar-EG', 'hi-IN', 'id-ID', 'th-TH', 'vi-VN', 'ko-KR', 'ja-JP', 'zh-CN', 'zh-TW',
+] as const
+
+function stored<T extends string>(key: string, valid: (value: string) => boolean): T | 'auto' {
+  try {
+    const value = localStorage.getItem(key)
+    return value && valid(value) ? (value as T) : 'auto'
+  } catch {
+    return 'auto'
+  }
+}
+const isTag = (value: string) => {
+  try {
+    return !!new Intl.Locale(value).language
+  } catch {
+    return false
+  }
+}
+
+export const region = ref<string>(stored(REGION_KEY, isTag))
+export const hourCycle = ref<HourCycleChoice>(stored<HourCycleChoice>(HOUR_CYCLE_KEY, (v) => v === 'h12' || v === 'h23'))
+export const weekStart = ref<WeekStartChoice>(stored<WeekStartChoice>(WEEK_START_KEY, (v) => v in WEEK_STARTS))
+
+for (const [setting, key] of [[region, REGION_KEY], [hourCycle, HOUR_CYCLE_KEY], [weekStart, WEEK_START_KEY]] as const) {
+  watch(setting, (value) => {
+    try {
+      if (value === 'auto') localStorage.removeItem(key)
+      else localStorage.setItem(key, value)
+    } catch {}
+  })
+}
+
+const baseLanguage = (tag: string) => tag.split('-')[0]!.toLowerCase()
+/** A tag the browser has formats of (not en-BR, which a Mac in English in Brazil reports, formatted as en-US). */
+const formatsOf = (tag: string) => {
+  try {
+    return new Intl.DateTimeFormat(tag).resolvedOptions().locale.toLowerCase() === tag.toLowerCase()
+  } catch {
+    return false
+  }
+}
+
+/** The browser's own variant of a language (en-GB for English in a British browser), else the language. */
+export function regionFor(language: Locale, languages?: readonly string[]): string {
+  const list = languages ?? (typeof navigator !== 'undefined' ? (navigator.languages?.length ? navigator.languages : [navigator.language]) : [])
+  const match = list.find((tag) => tag && baseLanguage(tag) === baseLanguage(language) && tag.includes('-') && formatsOf(tag))
+  return match ?? language
+}
+
+/** The region formats follow when none is chosen. */
+export const autoRegion = computed(() => regionFor(locale.value))
+
+/** The locale dates, times and numbers are formatted in: the region, with the clock chosen. */
+export const formatLocale = computed<string>(() => {
+  const base = region.value === 'auto' ? autoRegion.value : region.value
+  try {
+    return new Intl.Locale(base, hourCycle.value === 'auto' ? {} : { hourCycle: hourCycle.value }).toString()
+  } catch {
+    return locale.value
+  }
+})
+
+/** The first day of the week a locale has, 0 = Sunday … 6 = Saturday (Sunday when the browser cannot say). */
+export function localeFirstWeekday(tag: string): number {
+  try {
+    const info = new Intl.Locale(tag) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } }
+    const firstDay = info.getWeekInfo?.().firstDay ?? info.weekInfo?.firstDay
+    if (firstDay) return firstDay % 7
+  } catch {}
+  return 0
+}
+
+/** The day weeks start on, 0 = Sunday … 6 = Saturday. */
+export const firstWeekday = computed<number>(() => (weekStart.value === 'auto' ? localeFirstWeekday(formatLocale.value) : WEEK_STARTS[weekStart.value]))
+
+/** The weekdays in the order of a week, 0 = Sunday … 6 = Saturday. */
+export const weekdayOrder = computed<number[]>(() => Array.from({ length: 7 }, (_, i) => (firstWeekday.value + i) % 7))
+
 const cache = new Map<Locale, Messages>([['en', en]])
 const loaded = shallowRef<Messages>(en)
 let loadSeq = 0

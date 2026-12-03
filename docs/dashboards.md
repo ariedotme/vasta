@@ -2,7 +2,7 @@
 
 A dashboard is an object of the built-in type **Dashboard**: it has a title, tags, properties,
 comments and backlinks like any other object, and its page holds **tabs**, each a **grid of tiles**:
-text of its own, pages and other objects, live queries, today's note, today's agenda and habits.
+text of its own, pages and other objects, live queries, today's note, today's agenda, habits and the inbox.
 **Home** is the page a space opens with; a dashboard fits it best. Read with
 [data-model.md](data-model.md), [sync.md](sync.md) and [whiteboards.md](whiteboards.md), which
 dashboards follow closely.
@@ -66,7 +66,7 @@ Like a whiteboard's elements, the tabs and tiles live in the object's **Y.Doc**,
 | `tab`    | `rank` (its order, [`rank.ts`](../packages/core/src/rank.ts)), `title` and `icon` (optional) |
 | `object` | `objectId`, `view` (optional: `compact`, `embed`, `properties`; a card when left out), `fields` (optional: the property ids a `properties` tile lists) |
 | `text`   | nothing more: its rich text is the fragment `dashboard:<tile id>` of the same Y.Doc |
-| `daily`, `agenda`, `habits` | nothing more |
+| `daily`, `agenda`, `habits`, `inbox` | nothing more |
 
 Every tile also has `tab` (its tab's id), `x`, `y` (column and row), `w`, `h` (columns and rows of
 10 px) and, all optional, `auto` (fit height to contents), `color` and `bare` (no frame).

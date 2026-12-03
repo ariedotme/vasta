@@ -118,8 +118,11 @@ onMounted(() => {
   gridObserver = new ResizeObserver(() => (width.value = grid.value?.clientWidth ?? 0))
   if (grid.value) gridObserver.observe(grid.value)
   width.value = grid.value?.clientWidth ?? 0
+  // Tiles move smoothly once they are in place, not from nowhere as the page opens.
+  setTimeout(() => (settled.value = true), 300)
 })
 onBeforeUnmount(() => gridObserver?.disconnect())
+const settled = ref(false)
 const stacked = computed(() => width.value > 0 && width.value < STACK_BELOW)
 const columns = computed(() => (stacked.value ? 1 : GRID_COLUMNS))
 const columnWidth = computed(() => width.value / columns.value)
@@ -302,6 +305,7 @@ const SIZES = {
   daily: { w: 6, h: 40, auto: true },
   habits: { w: 4, h: 20, auto: true },
   agenda: { w: 4, h: 20, auto: true },
+  inbox: { w: 4, h: 20, auto: true },
 } as const
 
 type Unplaced = NewTile extends infer T ? (T extends unknown ? Omit<T, 'x' | 'y' | 'tab'> : never) : never
@@ -336,6 +340,7 @@ function addMenu() {
     { kind: 'separator' },
     { label: t('dashboard.tile.daily'), icon: 'ph:calendar-check', run: () => place({ kind: 'daily', ...SIZES.daily }) },
     { label: t('dashboard.tile.agenda'), icon: 'ph:clock', run: () => place({ kind: 'agenda', ...SIZES.agenda }) },
+    { label: t('common.inbox'), icon: 'ph:tray', run: () => place({ kind: 'inbox', ...SIZES.inbox }) },
     ...(systemType('habit') ? [{ label: t('builtin.type.habit.other'), icon: 'ph:target', run: () => place({ kind: 'habits', ...SIZES.habits }) }] : []),
   ]
   openMenuAt(rect.right - 224, rect.bottom + 4, items)
@@ -547,7 +552,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             v-for="tile in tiles"
             :key="tile.id"
             class="absolute p-1.5"
-            :class="drag?.id === tile.id ? 'z-20' : 'transition-[left,top,width,height] duration-150'"
+            :class="drag?.id === tile.id ? 'z-20' : settled ? 'transition-[left,top,width,height] duration-150' : ''"
             :style="tileStyle(tile)"
           >
             <DashboardTileView

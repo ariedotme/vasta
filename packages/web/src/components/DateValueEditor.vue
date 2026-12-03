@@ -7,7 +7,7 @@ import { addDays } from '@vasta/core'
 import { dayKey } from '../lib/actions.ts'
 import { WEEKDAY_CODES, buildRepeat, describeRepeat, formatWeekday, parseRepeat, viewerTimeZone, weekdayOf, type RepeatFreq, type RepeatRule } from '../lib/calendar.ts'
 import { formatDate } from '../lib/format.ts'
-import { t, tc } from '../lib/i18n.ts'
+import { t, tc, weekdayOrder } from '../lib/i18n.ts'
 import AppIcon from './AppIcon.vue'
 import PopoverMenu from './PopoverMenu.vue'
 
@@ -186,11 +186,11 @@ function setToday() {
           </label>
           <div v-if="rule.freq === 'WEEKLY'" class="flex gap-1">
             <button
-              v-for="(code, i) in WEEKDAY_CODES"
-              :key="code"
+              v-for="i in weekdayOrder"
+              :key="WEEKDAY_CODES[i]"
               class="h-7 flex-1 rounded-md text-xs"
-              :class="rule.byDay.includes(code) ? 'bg-accent text-white' : 'bg-hover text-ink-soft hover:bg-line'"
-              @click="toggleWeekday(code)"
+              :class="rule.byDay.includes(WEEKDAY_CODES[i]!) ? 'bg-accent text-white' : 'bg-hover text-ink-soft hover:bg-line'"
+              @click="toggleWeekday(WEEKDAY_CODES[i]!)"
             >
               {{ formatWeekday(addDays('2026-10-18', i)).slice(0, 2) }}
             </button>

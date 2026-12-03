@@ -110,3 +110,32 @@ describe('i18n runtime', () => {
     expect(mod.optionLabel('status', { id: 'doing', label: 'Fazendo' })).toBe('Fazendo')
   })
 })
+
+describe('regional formats', () => {
+  it("follow the browser's variant of the language until chosen, apart from the language", async () => {
+    const saved = storage('en')
+    const mod = await load(saved, ['en-GB', 'de-DE'])
+    expect(mod.formatLocale.value).toBe('en-GB')
+    expect(mod.regionFor('pt-BR', ['en-GB', 'pt-PT'])).toBe('pt-PT')
+    expect(mod.regionFor('ja', ['en-GB'])).toBe('ja')
+
+    mod.region.value = 'de-DE'
+    mod.hourCycle.value = 'h12'
+    await nextTick()
+    expect(mod.locale.value).toBe('en')
+    expect(mod.formatLocale.value).toBe('de-DE-u-hc-h12')
+    expect(new Intl.DateTimeFormat(mod.formatLocale.value, { hour: 'numeric' }).format(new Date(2026, 0, 1, 14))).toMatch(/2/)
+    expect(saved.data.get('vasta.region')).toBe('de-DE')
+    expect(saved.data.get('vasta.hour-cycle')).toBe('h12')
+  })
+
+  it('start the week on the chosen day, else on the region’s', async () => {
+    const mod = await load(storage('en'), ['en-US'])
+    mod.region.value = 'en-GB'
+    expect(mod.firstWeekday.value).toBe(mod.localeFirstWeekday('en-GB'))
+    mod.weekStart.value = 'sunday'
+    expect(mod.firstWeekday.value).toBe(0)
+    mod.weekStart.value = 'monday'
+    expect(mod.weekdayOrder.value).toEqual([1, 2, 3, 4, 5, 6, 0])
+  })
+})

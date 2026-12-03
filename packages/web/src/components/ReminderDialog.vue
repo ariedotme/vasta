@@ -8,7 +8,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { addDays, habitRemindAt, type ObjectSummary } from '@vasta/core'
 import { authApi, type AckMode, type LadderStep, type NagChannel, type ReminderSettings, type RuleContent, type RuleInput, type RuleWhen } from '../lib/api.ts'
-import { locale, t, tc, typeName } from '../lib/i18n.ts'
+import { formatLocale, t, tc, typeName, weekdayOrder } from '../lib/i18n.ts'
 import { CHANNELS, STYLES, closeReminderEditor, reminderEditor, styleOf } from '../lib/insistent.ts'
 import { desktop } from '../lib/platform.ts'
 import { summaryOf, systemType, typesById, workspace } from '../lib/state.ts'
@@ -82,11 +82,11 @@ function channelGap(id: NagChannel): string {
 
 // When -------------------------------------------------------------------------------
 const WEEKDAYS = computed(() => {
-  const fmt = new Intl.DateTimeFormat(locale.value, { weekday: 'narrow', timeZone: 'UTC' })
+  const fmt = new Intl.DateTimeFormat(formatLocale.value, { weekday: 'narrow', timeZone: 'UTC' })
   return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(`${addDays('2026-10-18', i)}T00:00:00.000Z`)))
 })
 const WEEKDAY_NAMES = computed(() => {
-  const fmt = new Intl.DateTimeFormat(locale.value, { weekday: 'long', timeZone: 'UTC' })
+  const fmt = new Intl.DateTimeFormat(formatLocale.value, { weekday: 'long', timeZone: 'UTC' })
   return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(`${addDays('2026-10-18', i)}T00:00:00.000Z`)))
 })
 const whenKind = computed({
@@ -269,7 +269,7 @@ const chip = (on: boolean) => (on ? 'border-ink bg-ink text-surface' : 'border-l
         </div>
         <div v-if="when.kind !== 'object'" class="flex gap-1" role="group" :aria-label="t('reminders.when.weekdaysLabel')">
           <button
-            v-for="(letter, day) in WEEKDAYS"
+            v-for="day in weekdayOrder"
             :key="day"
             type="button"
             class="grid h-8 w-8 place-items-center rounded-full border text-xs font-medium"
@@ -278,7 +278,7 @@ const chip = (on: boolean) => (on ? 'border-ink bg-ink text-surface' : 'border-l
             :aria-pressed="!days.length || days.includes(day)"
             @click="toggleDay(day)"
           >
-            {{ letter }}
+            {{ WEEKDAYS[day] }}
           </button>
         </div>
       </fieldset>

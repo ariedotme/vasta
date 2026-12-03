@@ -6,7 +6,7 @@ import { defaultTemplate, type CalendarEntry, type CalendarSource, type Id, type
 import { ENTRY_DRAGGING, drag } from '../../lib/calendar-drag.ts'
 import { formatClock, isToday, isoWeek } from '../../lib/calendar.ts'
 import { displayTitle } from '../../lib/format.ts'
-import { locale, t, typeName } from '../../lib/i18n.ts'
+import { formatLocale, t, typeName } from '../../lib/i18n.ts'
 import { systemType, typesById } from '../../lib/state.ts'
 import { pageWidthClass } from '../../lib/page-width.ts'
 import { templatesOf } from '../../lib/templates.ts'
@@ -48,8 +48,8 @@ const hasTemplate = computed(() => {
 // A list is no place to drag entries to another day or time.
 provide(ENTRY_DRAGGING, { movable: () => false, resizable: () => false, drop: () => {} })
 
-const weekday = computed(() => new Intl.DateTimeFormat(locale.value, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${props.day}T00:00:00.000Z`)))
-const date = computed(() => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${props.day}T00:00:00.000Z`)))
+const weekday = computed(() => new Intl.DateTimeFormat(formatLocale.value, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${props.day}T00:00:00.000Z`)))
+const date = computed(() => new Intl.DateTimeFormat(formatLocale.value, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${props.day}T00:00:00.000Z`)))
 
 /** All-day entries first, then by time. */
 const scheduled = computed(() => [...props.entries].sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start)))

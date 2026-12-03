@@ -8,7 +8,7 @@ import type { FlowMetrics, ObjectType } from '@vasta/core'
 import { addDays } from '@vasta/core'
 import { dayKey } from '../lib/actions.ts'
 import { api } from '../lib/api.ts'
-import { locale, t } from '../lib/i18n.ts'
+import { formatLocale, t } from '../lib/i18n.ts'
 import AppIcon from './AppIcon.vue'
 import BarChart, { type Bar } from './charts/BarChart.vue'
 import FlowChart from './charts/FlowChart.vue'
@@ -37,7 +37,7 @@ async function load() {
 }
 watch(() => [props.type.id, range.value], load, { immediate: true })
 
-const short = computed(() => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }))
+const short = computed(() => new Intl.DateTimeFormat(formatLocale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }))
 const dayLabel = (day: string) => short.value.format(new Date(`${day}T00:00:00Z`))
 const daysText = (value: number | undefined) =>
   value === undefined ? '—' : value * 24 < 1 ? '< 1 h' : value < 1 ? `${Math.round(value * 24)} h` : `${Math.round(value * 10) / 10} d`

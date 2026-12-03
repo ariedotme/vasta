@@ -6,7 +6,7 @@ import type { CalendarEntry, CalendarSource, Id } from '@vasta/core'
 import { HOUR_HEIGHT as HOUR, formatClock, formatWeekday, instantAt, isToday, layoutBars, layoutDay, minutesInto } from '../../lib/calendar.ts'
 import { drag } from '../../lib/calendar-drag.ts'
 import { dayKey } from '../../lib/actions.ts'
-import { locale, t } from '../../lib/i18n.ts'
+import { formatLocale, t } from '../../lib/i18n.ts'
 import { isPhone } from '../../lib/viewport.ts'
 import AppIcon from '../AppIcon.vue'
 import CalendarEntryItem from './CalendarEntryItem.vue'
@@ -27,7 +27,7 @@ const emit = defineEmits<{
 }>()
 
 const hours = Array.from({ length: 24 }, (_, h) => h)
-const hourFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: 'numeric' }))
+const hourFormat = computed(() => new Intl.DateTimeFormat(formatLocale.value, { hour: 'numeric' }))
 const hourLabel = (h: number) => hourFormat.value.format(new Date(2026, 0, 5, h))
 
 const isAllDayRow = (entry: CalendarEntry) => entry.allDay || entry.startDay !== entry.endDay

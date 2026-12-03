@@ -5,7 +5,7 @@
 import { computed, ref } from 'vue'
 import type { RefusedChange } from '@vasta/core/client'
 import { formatRelative } from '../../lib/format.ts'
-import { locale, t, tc } from '../../lib/i18n.ts'
+import { formatLocale, t, tc } from '../../lib/i18n.ts'
 import { isDesktop } from '../../lib/platform.ts'
 import { dismissRefused, replica, syncNow, useReplica } from '../../lib/replica.ts'
 import AppIcon from '../AppIcon.vue'
@@ -22,14 +22,14 @@ async function sync() {
   await syncNow()
   syncing.value = false
 }
-const count = (n: number) => n.toLocaleString(locale.value)
+const count = (n: number) => n.toLocaleString(formatLocale.value)
 
 /** Vasta's source code (AGPL-3.0 offers it to everyone who uses Vasta over the network) and its releases. */
 const SOURCE = 'https://github.com/ariedotme/vasta'
 
 /** The web app's version: the commit it was built from, and when. */
 const revision = __VASTA_REVISION__
-const built = computed(() => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(__VASTA_BUILT__)))
+const built = computed(() => new Intl.DateTimeFormat(formatLocale.value, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(__VASTA_BUILT__)))
 </script>
 
 <template>

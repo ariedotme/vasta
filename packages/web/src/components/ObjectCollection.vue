@@ -8,7 +8,7 @@ import { resolveCard } from '../lib/cards.ts'
 import { chip } from '../lib/colors.ts'
 import { columnWidth, listFields, MIN_COLUMN_WIDTH, rowFields, tableColumns, tableSettings, type Column } from '../lib/columns.ts'
 import { displayTitle, formatDate, formatRelative } from '../lib/format.ts'
-import { locale, t, typeName } from '../lib/i18n.ts'
+import { formatLocale, t, typeName } from '../lib/i18n.ts'
 import { groupObjects, NO_VALUE, typesOf, type Group } from '../lib/query.ts'
 import { lastError, summaryOf, typesById } from '../lib/state.ts'
 import { objectColor } from '../lib/tags.ts'
@@ -351,7 +351,7 @@ const cardGridClass = computed(() => {
         class="mt-2 w-full rounded-lg py-2 text-center text-xs text-ink-faint hover:bg-hover hover:text-ink"
         @click="drawMore(group)"
       >
-        {{ t('views.showMoreCount', { shown: shown(group).length.toLocaleString(locale), total: group.items.length.toLocaleString(locale) }) }}
+        {{ t('views.showMoreCount', { shown: shown(group).length.toLocaleString(formatLocale), total: group.items.length.toLocaleString(formatLocale) }) }}
       </button>
     </section>
   </div>

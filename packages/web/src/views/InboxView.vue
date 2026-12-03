@@ -2,27 +2,23 @@
 // Inbox: everything captured into the daily notes of the last days (Telegram, Shortcuts, the
 // browser extension…), newest first and grouped by day. Marking an item reviewed (or the user's word
 // for it, lib/inbox.ts) hides it here and checks it in its daily note; "Show reviewed" brings it back.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { addDays } from '@vasta/core'
 import AppIcon from '../components/AppIcon.vue'
 import DocPreview from '../components/DocPreview.ts'
 import { dayKey } from '../lib/actions.ts'
-import { api, type InboxItem } from '../lib/api.ts'
-import { onChange } from '../lib/events.ts'
+import type { InboxItem } from '../lib/api.ts'
 import { channelIconName, formatCaptureTime, formatChannel, formatLongDay } from '../lib/format.ts'
 import { t } from '../lib/i18n.ts'
-import { reviewed } from '../lib/inbox.ts'
+import { openInNote, reviewed, useInbox } from '../lib/inbox.ts'
 import { openContextMenu } from '../lib/overlays.ts'
-import { lastError, notice, primeSummaries, systemType, workspace } from '../lib/state.ts'
-import { openObject } from '../lib/open.ts'
 
 const STEP = 14
 const MAX_DAYS = 365
 const SHOW_DONE_KEY = 'vasta.inbox.showDone'
 
-const items = ref<InboxItem[]>([])
 const days = ref(STEP)
-const loading = ref(true)
+const { items, loading, load, setDone } = useInbox(days)
 const showDone = ref(false)
 try {
   showDone.value = localStorage.getItem(SHOW_DONE_KEY) === '1'
@@ -34,32 +30,6 @@ function toggleShowDone() {
     localStorage.setItem(SHOW_DONE_KEY, showDone.value ? '1' : '0')
   } catch {}
 }
-
-async function load() {
-  if (!workspace.space) return
-  try {
-    const result = await api.inbox(workspace.space.id, dayKey(), days.value)
-    primeSummaries(result.objects)
-    items.value = result.items
-  } catch (error) {
-    lastError.value = (error as Error).message
-  } finally {
-    loading.value = false
-  }
-}
-onMounted(load)
-
-// New captures (and items marked done in a daily note) show up while the page is open.
-let reloadTimer: ReturnType<typeof setTimeout> | undefined
-const stop = onChange((event) => {
-  if (event.kind !== 'object' || event.typeId !== systemType('daily-note')?.id) return
-  clearTimeout(reloadTimer)
-  reloadTimer = setTimeout(load, 300)
-})
-onBeforeUnmount(() => {
-  stop()
-  clearTimeout(reloadTimer)
-})
 
 const doneCount = computed(() => items.value.filter((i) => i.done).length)
 const shown = computed(() => items.value.filter((i) => showDone.value || !i.done))
@@ -74,19 +44,6 @@ const groups = computed(() => {
     items: list,
   }))
 })
-
-async function setDone(item: InboxItem, done: boolean, undoable = true) {
-  item.done = done
-  try {
-    await api.setCaptureDone(item.noteId, item.id, done)
-    if (done && undoable) notice.value = { message: t('inbox.marked', { word: reviewed.value.lower }), action: { label: t('common.undo'), run: () => setDone(item, false, false) } }
-  } catch (error) {
-    item.done = !done
-    lastError.value = (error as Error).message
-  }
-}
-
-const openInNote = (item: InboxItem) => openObject(item.noteId, { query: { capture: item.id } })
 
 function itemMenu(event: MouseEvent, item: InboxItem) {
   openContextMenu(event, [
