@@ -439,7 +439,7 @@ The calendar edits one occurrence with `changeOccurrence` (core `calendar.ts`; t
 The calendar ([`calendar.ts`](../packages/core/src/calendar.ts), `@vasta/core/calendar`) turns objects
 into `CalendarEntry` occurrences for a range of days in the viewer's zone: daily notes, objects' own
 dates (date objects only once they have notes, since most exist only because a date was mentioned)
-and every date property. Subscribed calendars (`calendar_sources`) keep the last iCalendar text
+and every date property. The calendar groups these entries by object type for filtering, with separate controls for daily notes, task due dates and individual calendar feeds. Subscribed calendars (`calendar_sources`) keep the last iCalendar text
 fetched; [`ics.ts`](../packages/core/src/ics.ts) expands it (RRULE, EXDATE, moved occurrences,
 cancelled events, zones without a VTIMEZONE, times without a zone read in the feed's
 X-WR-TIMEZONE). Both use ical.js, which is why they are separate entry points from the package root.

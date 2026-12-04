@@ -6,6 +6,10 @@ GitHub release page.
 
 ## Unreleased
 
+### Changed
+
+- The calendar can hide each dated object type separately and remembers the choice on this device.
+
 ### Fixed
 
 - **Subscribed calendars: times without a zone follow the feed's zone.** A feed that names its
