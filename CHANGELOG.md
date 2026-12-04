@@ -9,7 +9,7 @@ GitHub release page.
 ### Changed
 
 - **Calendar: show or hide each type.** The calendar remembers which dated object types you hide
-  on this device.
+  on this device. ([#99](https://github.com/ariedotme/vasta/pull/99), @Tejaa11)
 
 ### Fixed
 
@@ -18,18 +18,21 @@ GitHub release page.
   read in your zone instead, so a team's 9:00 practice in another zone showed at 9:00 yours. A
   repeating event in a zone the feed doesn't describe also keeps that zone for every occurrence
   and for its end, instead of only its first start.
+  ([#94](https://github.com/ariedotme/vasta/pull/94), @bokehsec)
 - **Enter in ⌘K takes the first row of what you just typed.** After a lower row was picked with
   the arrows, typing a new line kept the highlight on that row, so Enter right away did nothing
   (a `/food …` or `/Page …` line was not saved and the palette stayed open) or took another row.
   A suggestion picked with the arrows after typing `/` also stays picked when the search lands, a
   new list of suggestions starts on its first row, and after Esc puts suggestions away Enter takes
-  the line.
+  the line. ([#95](https://github.com/ariedotme/vasta/pull/95), @bokehsec)
 - **Copying works on a plain http address.** Opened over http at a server's LAN address, Copy
   link to page or to block, a block menu's Copy, invite links, API tokens, a weblink's address and
   a board's Mermaid failed with "Could not copy…" or did nothing: browsers offer the clipboard
   there only through the older copy command, which Vasta now uses when the clipboard is missing.
+  ([#96](https://github.com/ariedotme/vasta/pull/96), @bokehsec)
 - **A link to a type of another space** (its page, e.g. that space's Tasks) opens that space and
   shows the page, as a link to an object already does; it showed nothing before.
+  ([#97](https://github.com/ariedotme/vasta/pull/97), @bokehsec)
 - **To-do checkboxes line up with their text** ([#100](https://github.com/ariedotme/vasta/issues/100)).
   The checkbox sat a few pixels above or below an item's first line; it is now centred on that
   line, whatever the font.

@@ -64,6 +64,10 @@ and after a change that touches the store, queries or sync.
 - **Docs in English**, updated in the same change when behavior changes (`docs/` and the README).
 - **Tests** for server and core behavior; a browser check when a change is mostly in the UI.
 - **Commit messages**: one short line saying what changed, in plain words.
+- **Changelog**: add what the change means for people using Vasta to `CHANGELOG.md` under
+  `## Unreleased` (Added, Changed or Fixed), in the same pull request. End the entry with the pull
+  request and your GitHub username, `([#123](https://github.com/ariedotme/vasta/pull/123), @you)`,
+  so the release notes credit you.
 - **No new dependencies** without a reason; the server deliberately has few.
 
 ## Local files that stay out of git

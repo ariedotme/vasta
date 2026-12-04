@@ -8,7 +8,9 @@
   on it.
 - **`CHANGELOG.md`**: add what a change means for the people using Vasta under `## Unreleased`
   (Added, Changed, Fixed) in the same commit. `scripts/release.sh` refuses a release without it,
-  and the section becomes the GitHub release's notes.
+  and the section becomes the GitHub release's notes. An entry for someone else's pull request
+  ends with it and their GitHub username, `([#123](https://github.com/ariedotme/vasta/pull/123), @user)`
+  (CONTRIBUTING.md); Arie's own work gets neither.
 - Ideas, bugs and tech debt for later are issues on the [roadmap project](https://github.com/users/ariedotme/projects/1): `gh issue create
   -R ariedotme/vasta`, then `gh project item-add 1 --owner ariedotme --url <issue url>` and set its
   Status, Priority and Area (`gh project item-edit`). Not in a `TODO.md`.
