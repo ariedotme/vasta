@@ -6,6 +6,14 @@ GitHub release page.
 
 ## Unreleased
 
+### Fixed
+
+- **Subscribed calendars: times without a zone follow the feed's zone.** A feed that names its
+  zone (X-WR-TIMEZONE, as some calendar services write it) and gives times without one had them
+  read in your zone instead, so a team's 9:00 practice in another zone showed at 9:00 yours. A
+  repeating event in a zone the feed doesn't describe also keeps that zone for every occurrence
+  and for its end, instead of only its first start.
+
 ## 0.15.0 (2026-12-03)
 
 ### Added
