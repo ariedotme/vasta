@@ -4,6 +4,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ARTICLE_PROPERTY_ID, type ObjectRecord } from '@vasta/core'
 import { api, mediaUrl } from '../lib/api.ts'
+import { copyText } from '../lib/clipboard.ts'
 import { embedFor } from '../lib/embeds.ts'
 import { t, tc } from '../lib/i18n.ts'
 import { promptDialog } from '../lib/overlays.ts'
@@ -79,7 +80,7 @@ const saveReadable = () =>
 
 async function copy() {
   if (!media.value.url) return
-  await navigator.clipboard.writeText(media.value.url)
+  await copyText(media.value.url)
   copied.value = true
   setTimeout(() => (copied.value = false), 1500)
 }

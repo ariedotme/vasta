@@ -53,6 +53,7 @@ import { Y, readContent, writeContent, type JsonDoc } from '@vasta/editor-schema
 import { openText, useReplica } from '../../lib/replica.ts'
 import { openRemoteText } from '../../lib/remote-text.ts'
 import { api } from '../../lib/api.ts'
+import { copyText } from '../../lib/clipboard.ts'
 import { cachedSummary, lastError, primeSummaries, systemType, typesById, useSummaries } from '../../lib/state.ts'
 import { openMenuAt, promptDialog, type MenuItem } from '../../lib/overlays.ts'
 import { openObject } from '../../lib/open.ts'
@@ -1272,7 +1273,7 @@ async function exportPicture(format: 'svg' | 'png') {
 async function copyMermaid() {
   const text = boardToMermaid(toExport(), (id) => cachedSummary(id)?.title)
   try {
-    await navigator.clipboard.writeText(text)
+    await copyText(text)
   } catch {
     lastError.value = t('whiteboard.copyFailed')
   }
