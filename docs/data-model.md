@@ -441,8 +441,8 @@ into `CalendarEntry` occurrences for a range of days in the viewer's zone: daily
 dates (date objects only once they have notes, since most exist only because a date was mentioned)
 and every date property. Subscribed calendars (`calendar_sources`) keep the last iCalendar text
 fetched; [`ics.ts`](../packages/core/src/ics.ts) expands it (RRULE, EXDATE, moved occurrences,
-cancelled events, zones without a VTIMEZONE). Both use ical.js, which is why they are separate entry
-points from the package root.
+cancelled events, zones without a VTIMEZONE, times without a zone read in the feed's
+X-WR-TIMEZONE). Both use ical.js, which is why they are separate entry points from the package root.
 
 ## Sync columns
 

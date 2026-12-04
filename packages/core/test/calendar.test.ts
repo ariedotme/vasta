@@ -391,6 +391,74 @@ describe('iCalendar feeds', () => {
     expect(byTitle('Cancelled')).toHaveLength(0)
   })
 
+  it('reads floating times in the zone the feed names (X-WR-TIMEZONE)', () => {
+    const feed = (header: string) =>
+      parseCalendar([
+        'BEGIN:VCALENDAR', 'VERSION:2.0', ...(header ? [header] : []),
+        // Weekly on Mondays at 09:00 floating, across the US change back from daylight time (Nov 1).
+        'BEGIN:VEVENT', 'UID:weekly', 'SUMMARY:Weekly', 'DTSTART:20261026T090000', 'DTEND:20261026T093000',
+        'RRULE:FREQ=WEEKLY;BYDAY=MO', 'EXDATE:20261109T090000', 'END:VEVENT',
+        'BEGIN:VEVENT', 'UID:weekly', 'SUMMARY:Weekly (moved)', 'RECURRENCE-ID:20261116T090000',
+        'DTSTART:20261116T110000', 'DTEND:20261116T113000', 'END:VEVENT',
+        'BEGIN:VEVENT', 'UID:utc', 'SUMMARY:Utc', 'DTSTART:20261027T120000Z', 'END:VEVENT',
+        // Zones without a VTIMEZONE keep their TZID, also in repeats and computed ends.
+        'BEGIN:VEVENT', 'UID:zoned', 'SUMMARY:Zoned', 'DTSTART;TZID=America/Chicago:20261027T090000', 'END:VEVENT',
+        'BEGIN:VEVENT', 'UID:zoned-hour', 'SUMMARY:Zoned hour', 'DTSTART;TZID=America/Chicago:20261028T090000', 'DURATION:PT1H', 'END:VEVENT',
+        'BEGIN:VEVENT', 'UID:zoned-weekly', 'SUMMARY:Zoned weekly', 'DTSTART;TZID=America/Chicago:20261027T090000',
+        'DTEND;TZID=America/Chicago:20261027T100000', 'RRULE:FREQ=WEEKLY;COUNT=3', 'END:VEVENT',
+        'BEGIN:VEVENT', 'UID:zoned-daily', 'SUMMARY:Zoned daily', 'DTSTART;TZID=America/Chicago:20261030T090000',
+        'DURATION:PT1H', 'RRULE:FREQ=DAILY;COUNT=4', 'END:VEVENT',
+        'BEGIN:VEVENT', 'UID:day', 'SUMMARY:Day', 'DTSTART;VALUE=DATE:20261028', 'END:VEVENT',
+        'END:VCALENDAR',
+      ].join('\r\n'))
+    const times = (header: string) =>
+      calendarEntries(feed(header), 'src', { from: '2026-10-26', to: '2026-11-22' }, SP)
+        .map((e) => [e.title, e.start, e.end].filter(Boolean).join(' '))
+        .sort()
+    // 09:00 in Chicago: UTC-5 before Nov 1, UTC-6 after, whatever the feed's or the viewer's zone.
+    const others = [
+      'Day 2026-10-28T00:00:00.000Z',
+      'Utc 2026-10-27T12:00:00.000Z',
+      'Zoned 2026-10-27T14:00:00.000Z',
+      'Zoned daily 2026-10-30T14:00:00.000Z 2026-10-30T15:00:00.000Z',
+      'Zoned daily 2026-10-31T14:00:00.000Z 2026-10-31T15:00:00.000Z',
+      'Zoned daily 2026-11-01T15:00:00.000Z 2026-11-01T16:00:00.000Z',
+      'Zoned daily 2026-11-02T15:00:00.000Z 2026-11-02T16:00:00.000Z',
+      'Zoned hour 2026-10-28T14:00:00.000Z 2026-10-28T15:00:00.000Z',
+      'Zoned weekly 2026-10-27T14:00:00.000Z 2026-10-27T15:00:00.000Z',
+      'Zoned weekly 2026-11-03T15:00:00.000Z 2026-11-03T16:00:00.000Z',
+      'Zoned weekly 2026-11-10T15:00:00.000Z 2026-11-10T16:00:00.000Z',
+    ]
+    // 09:00 in Los Angeles: UTC-7 before Nov 1, UTC-8 after; Nov 9 removed, Nov 16 moved to 11:00.
+    const losAngeles = [
+      ...others,
+      'Weekly (moved) 2026-11-16T19:00:00.000Z 2026-11-16T19:30:00.000Z',
+      'Weekly 2026-10-26T16:00:00.000Z 2026-10-26T16:30:00.000Z',
+      'Weekly 2026-11-02T17:00:00.000Z 2026-11-02T17:30:00.000Z',
+    ]
+    expect(times('X-WR-TIMEZONE:America/Los_Angeles')).toEqual(losAngeles.sort())
+    expect(feed('X-WR-TIMEZONE:America/Los_Angeles').timeZone).toBe('America/Los_Angeles')
+    expect(times('x-wr-timezone: America/Los_Angeles ')).toEqual(times('X-WR-TIMEZONE:America/Los_Angeles'))
+    const utc = [
+      ...others,
+      'Weekly (moved) 2026-11-16T11:00:00.000Z 2026-11-16T11:30:00.000Z',
+      'Weekly 2026-10-26T09:00:00.000Z 2026-10-26T09:30:00.000Z',
+      'Weekly 2026-11-02T09:00:00.000Z 2026-11-02T09:30:00.000Z',
+    ]
+    expect(times('X-WR-TIMEZONE:UTC')).toEqual(utc.sort())
+    // No header, or a name that is not an IANA zone (a Windows zone name): the viewer's zone, as before.
+    const saoPaulo = [
+      ...others,
+      'Weekly (moved) 2026-11-16T14:00:00.000Z 2026-11-16T14:30:00.000Z',
+      'Weekly 2026-10-26T12:00:00.000Z 2026-10-26T12:30:00.000Z',
+      'Weekly 2026-11-02T12:00:00.000Z 2026-11-02T12:30:00.000Z',
+    ]
+    expect(feed('').timeZone).toBeUndefined()
+    expect(times('')).toEqual(saoPaulo.sort())
+    expect(feed('X-WR-TIMEZONE:Pacific Standard Time').timeZone).toBeUndefined()
+    expect(times('X-WR-TIMEZONE:Pacific Standard Time')).toEqual(saoPaulo.sort())
+  })
+
   it('rejects text that is not iCalendar', () => {
     expect(() => parseCalendar('<html>nope</html>')).toThrow()
   })

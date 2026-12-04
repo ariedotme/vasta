@@ -15,6 +15,7 @@ import { Fragment, Slice, type Node as PMNode, type ResolvedPos } from '@tiptap/
 import { NodeSelection, Plugin, PluginKey, Selection, SelectionRange, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import type { Mappable } from '@tiptap/pm/transform'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
+import { copyText } from '../lib/clipboard.ts'
 import { embedFor } from '../lib/embeds.ts'
 import { t } from '../lib/i18n.ts'
 import { imageOf } from '../lib/media.ts'
@@ -222,7 +223,7 @@ async function copy(view: EditorView, selection: BlockSelection) {
       new ClipboardItem({ 'text/html': new Blob([dom.innerHTML], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) }),
     ])
   } catch {
-    await navigator.clipboard.writeText(text)
+    await copyText(text)
   }
 }
 
@@ -267,7 +268,7 @@ async function copyBlockLink(view: EditorView, objectId: string, pos: number) {
   const path = `o/${objectId}#b-${id}`
   const desktop = '__TAURI_INTERNALS__' in window
   try {
-    await navigator.clipboard.writeText(desktop ? `vasta://${path}` : `${location.origin}/${path}`)
+    await copyText(desktop ? `vasta://${path}` : `${location.origin}/${path}`)
     notice.value = { message: t('editor.block.linkCopied') }
   } catch {
     lastError.value = t('editor.block.copyLinkFailed')

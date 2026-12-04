@@ -1,7 +1,9 @@
 // "Copy link to page" in the test env: the action in the sidebar right-click menu, the right-click
 // menu of a type view and query results, and the ⋯ More menu of an object's page and side pane;
-// the browser and simulated desktop URL formats; clipboard rejection; and that existing block-link
-// copying and normal link navigation are unchanged.
+// the browser and simulated desktop URL formats; clipboard rejection and no clipboard API (plain
+// http), where the copy command copies it, putting focus and selection (and its direction) back;
+// the error when that fails too; and that existing block-link copying and normal link navigation
+// are unchanged.
 //   node copy-link.mjs [chromium|webkit] [base]        MODE=json: the replica turned off (HTTP mode)
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -167,20 +169,81 @@ if (desktopLink !== expectedDesktop) throw new Error(`desktop link: ${desktopLin
 await page.evaluate(() => { delete window.__TAURI_INTERNALS__ })
 
 // ---------------------------------------------------------------------------
-step('clipboard rejection shows error feedback')
+// What the copy command copies: the selection in the field it selected.
+const watchCopy = () =>
+  page.evaluate(() =>
+    document.addEventListener('copy', () => {
+      const field = document.activeElement
+      window.__copied = field.value.slice(field.selectionStart, field.selectionEnd)
+    })
+  )
+const copyFromMore = async () => {
+  await page.click('button[title="More"]')
+  await page.waitForSelector('[data-overlay]')
+  await page.click('[data-overlay] button:has-text("Copy link to page")')
+}
+
+step('clipboard rejection falls back to the copy command')
 await clearCopied()
 await page.goto(`${base}/o/${created.id}`)
 await page.waitForSelector('textarea[data-large-text]')
-// Override writeText after navigation, then copy again.
 await page.evaluate(() => {
   navigator.clipboard.writeText = async () => { throw new Error('denied') }
 })
-await page.click('button[title="More"]')
-await page.waitForSelector('[data-overlay]')
-await page.click('[data-overlay] button:has-text("Copy link to page")')
-// The error banner should appear.
-const err = await until(() => errorText(), 'error banner after clipboard rejection')
+await watchCopy()
+await copyFromMore()
+const rejectedLink = await until(() => copied(), 'link copied by the copy command')
+if (rejectedLink !== expectedLink) throw new Error(`copy command link: ${rejectedLink}, expected ${expectedLink}`)
+
+step('no clipboard API (a plain http address): the copy command copies the link')
+await clearCopied()
+await page.goto(`${base}/o/${created.id}`)
+await page.waitForSelector('textarea[data-large-text]')
+await page.evaluate(() => Object.defineProperty(Navigator.prototype, 'clipboard', { get: () => undefined, configurable: true }))
+await watchCopy()
+await copyFromMore()
+const httpLink = await until(() => copied(), 'link copied without the clipboard API')
+if (httpLink !== expectedLink) throw new Error(`http link: ${httpLink}, expected ${expectedLink}`)
+await until(async () => (await page.locator('[role=status]', { hasText: 'Link to the page copied' }).count()) > 0, 'success toast without the clipboard API')
+
+step('when the copy command fails too, the error shows')
+await page.evaluate(() => { document.execCommand = () => false })
+await copyFromMore()
+const err = await until(() => errorText(), 'error banner when nothing could copy')
 if (!err.includes('Could not copy the link')) throw new Error(`unexpected error text: ${err}`)
+
+if (base.endsWith(':5183')) {
+  step('the copy command puts the focus and selection back')
+  const restored = await page.evaluate(async () => {
+    const { copyText } = await import('/src/lib/clipboard.ts')
+    const input = document.createElement('input')
+    input.value = 'hello world'
+    const editable = document.createElement('div')
+    editable.contentEditable = 'true'
+    editable.textContent = 'some text here'
+    document.body.append(input, editable)
+    input.focus()
+    input.setSelectionRange(2, 7)
+    await copyText('copied').catch(() => {})
+    const inField = [document.activeElement === input, input.selectionStart, input.selectionEnd]
+    editable.focus()
+    const range = document.createRange()
+    range.setStart(editable.firstChild, 5)
+    range.setEnd(editable.firstChild, 9)
+    document.getSelection().removeAllRanges()
+    document.getSelection().addRange(range)
+    await copyText('copied').catch(() => {})
+    const inEditable = [document.activeElement === editable, document.getSelection().toString()]
+    // A selection made backwards (from the end): it stays so, for ⇧ and the arrows.
+    document.getSelection().setBaseAndExtent(editable.firstChild, 9, editable.firstChild, 5)
+    await copyText('copied').catch(() => {})
+    const { anchorOffset, focusOffset } = document.getSelection()
+    input.remove()
+    editable.remove()
+    return JSON.stringify([inField, inEditable, [anchorOffset, focusOffset]])
+  })
+  if (restored !== JSON.stringify([[true, 2, 7], [true, 'text'], [9, 5]])) throw new Error(`focus or selection not put back: ${restored}`)
+}
 
 // ---------------------------------------------------------------------------
 step('existing block-link copying still works')
