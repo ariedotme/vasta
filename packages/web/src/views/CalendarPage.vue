@@ -129,27 +129,19 @@ onBeforeUnmount(() => {
 type Category = 'tasks' | `type:${string}` | `source:${string}`
 const hidden = reactive(new Set<string>(JSON.parse(storage.get(HIDDEN_KEY) ?? '[]') as string[]))
 watch(hidden, () => storage.set(HIDDEN_KEY, JSON.stringify([...hidden])))
+hidden.delete('objects') // Discard the old all-objects filter on load.
 const showDailyNotes = computed(() => !hidden.has('daily-notes'))
 
 function categoryOf(entry: CalendarEntry): Category {
   if (entry.kind === 'external') return `source:${entry.sourceId}`
   const typeId = cachedSummary(entry.objectId ?? '')?.typeId ?? ''
-  return typesById.value.get(typeId)?.system === 'task' && entry.field === 'due' ? 'tasks' : `type:${typeId}`
+  return typesById.value.get(typeId)?.system === 'task' ? 'tasks' : `type:${typeId}`
 }
 
 const datedTypes = computed(() => {
   const categories = new Set(entries.value.filter((entry) => entry.kind !== 'daily-note').map(categoryOf))
   return workspace.types.filter((type) => categories.has(`type:${type.id}`))
 })
-
-function preferenceKey(category: string) {
-  // Older devices could hide all dated objects together. Remember individual opt-ins in that case.
-  return hidden.has('objects') && category.startsWith('type:') ? `shown:${category}` : category
-}
-function isHidden(category: string) {
-  const key = preferenceKey(category)
-  return key === category ? hidden.has(key) : !hidden.has(key)
-}
 
 const dailyNotes = computed(() => {
   const map = new Map<string, Id>()
@@ -174,7 +166,7 @@ const entriesByDay = computed(() => {
   const first = days.value[0]!
   const last = days.value.at(-1)!
   for (const entry of entries.value) {
-    if (entry.kind === 'daily-note' || isHidden(categoryOf(entry))) continue
+    if (entry.kind === 'daily-note' || hidden.has(categoryOf(entry))) continue
     for (let day = entry.startDay < first ? first : entry.startDay; day <= entry.endDay && day <= last; day = addDays(day, 1)) {
       const list = map.get(day) ?? []
       list.push(entry)
@@ -184,8 +176,7 @@ const entriesByDay = computed(() => {
   return map
 })
 
-function toggle(category: string) {
-  const key = preferenceKey(category)
+function toggle(key: string) {
   if (hidden.has(key)) hidden.delete(key)
   else hidden.add(key)
 }
@@ -195,7 +186,7 @@ const hiddenCount = computed(() => [
   'daily-notes', 'tasks',
   ...datedTypes.value.map((type) => `type:${type.id}`),
   ...sources.value.map((source) => `source:${source.id}`),
-].filter(isHidden).length)
+].filter((key) => hidden.has(key)).length)
 
 // Moving and resizing ------------------------------------------------------------
 // Occurrences of repeating dates ask whether the change is for this one, the following or all.
@@ -338,7 +329,7 @@ async function loadMini() {
         continue
       }
       const category = categoryOf(entry)
-      if (isHidden(category)) continue
+      if (hidden.has(category)) continue
       const key = category === 'tasks' ? 'tasks' : entry.kind === 'external' ? 'events' : 'dated'
       for (let day = entry.startDay < range[0]! ? range[0]! : entry.startDay; day <= entry.endDay && day <= range.at(-1)!; day = addDays(day, 1)) {
         const marks = mark(day)
@@ -410,9 +401,8 @@ const openNote = (day: string) => {
             <AppIcon :fallback="item.icon" class="text-ink-soft" /> {{ item.label }}
           </label>
           <label v-for="type in datedTypes" :key="type.id" class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm hover:bg-hover">
-            <input type="checkbox" class="h-4 w-4 accent-[var(--color-accent)]" :checked="!isHidden(`type:${type.id}`)" @change="toggle(`type:${type.id}`)" />
+            <input type="checkbox" class="h-4 w-4 accent-[var(--color-accent)]" :checked="!hidden.has(`type:${type.id}`)" @change="toggle(`type:${type.id}`)" />
             <AppIcon :icon="type.icon" fallback="ph:cube" class="text-ink-soft" /> {{ typePluralName(type) }}
-            <span v-if="type.system === 'task'" class="text-ink-faint">({{ t('calendar.datedObjects') }})</span>
           </label>
           <template v-if="sources.length">
             <div class="mx-2.5 my-1 border-t border-line" />

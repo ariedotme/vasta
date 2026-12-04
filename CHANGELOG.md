@@ -8,7 +8,8 @@ GitHub release page.
 
 ### Changed
 
-- The calendar can hide each dated object type separately and remembers the choice on this device.
+- **Calendar: show or hide each type.** The calendar remembers which dated object types you hide
+  on this device.
 
 ### Fixed
 
