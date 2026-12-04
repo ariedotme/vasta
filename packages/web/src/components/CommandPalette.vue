@@ -121,11 +121,16 @@ async function search() {
   if (mine !== seq) return
   primeSummaries(found)
   objects.value = found
-  active.value = 0
+  // A "/" line lists suggestions, not what was found: keep the one picked with the arrows.
+  if (!query.value.startsWith('/')) active.value = 0
 }
+// A new list of suggestions (or none, after Esc) starts on its first row.
+watch(completions.shown, () => (active.value = 0))
 
 let searchPending = false
 watch(query, () => {
+  // A new line has a new list: Enter takes its first row, not the one picked in the last list.
+  active.value = 0
   clearTimeout(timer)
   searchPending = true
   inFlight = new Promise((resolve) => {
@@ -199,7 +204,7 @@ async function saveWeblink(url: string) {
 }
 
 function onKey(event: KeyboardEvent) {
-  if (event.key === 'ArrowDown') active.value = Math.min(active.value + 1, results.value.length - 1)
+  if (event.key === 'ArrowDown') active.value = Math.max(0, Math.min(active.value + 1, results.value.length - 1))
   else if (event.key === 'ArrowUp') active.value = Math.max(active.value - 1, 0)
   else if (event.key === 'Enter') {
     // While a search is pending the list on screen is stale: wait and take the top fresh result.
