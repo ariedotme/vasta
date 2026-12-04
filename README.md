@@ -139,7 +139,8 @@ notifications. Flow metrics show how fast work moves.
 ### One calendar
 
 Daily notes, tasks, dated objects, sprints and events go on one calendar. Add your other
-calendars with their iCal links.
+calendars with their iCal links. Use **Show** to hide a dated type or a subscribed calendar
+on this device.
 
 </td>
 <td width="60%">

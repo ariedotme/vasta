@@ -38,7 +38,7 @@ import {
 import { ENTRY_DRAGGING, drag, type DropTarget } from '../lib/calendar-drag.ts'
 import { chip, swatchClasses } from '../lib/colors.ts'
 import { onChange } from '../lib/events.ts'
-import { t } from '../lib/i18n.ts'
+import { t, typePluralName } from '../lib/i18n.ts'
 import { cachedSummary, lastError, primeFromObject, primeSummaries, refreshCounts, typesById, workspace } from '../lib/state.ts'
 import { isPhone } from '../lib/viewport.ts'
 import { openObject } from '../lib/open.ts'
@@ -126,16 +126,22 @@ onBeforeUnmount(() => {
 })
 
 // What is shown ---------------------------------------------------------------
-type Category = 'tasks' | 'objects' | `source:${string}`
+type Category = 'tasks' | `type:${string}` | `source:${string}`
 const hidden = reactive(new Set<string>(JSON.parse(storage.get(HIDDEN_KEY) ?? '[]') as string[]))
 watch(hidden, () => storage.set(HIDDEN_KEY, JSON.stringify([...hidden])))
+hidden.delete('objects') // Discard the old all-objects filter on load.
 const showDailyNotes = computed(() => !hidden.has('daily-notes'))
 
 function categoryOf(entry: CalendarEntry): Category {
   if (entry.kind === 'external') return `source:${entry.sourceId}`
-  const type = typesById.value.get(cachedSummary(entry.objectId ?? '')?.typeId ?? '')
-  return type?.system === 'task' && entry.field === 'due' ? 'tasks' : 'objects'
+  const typeId = cachedSummary(entry.objectId ?? '')?.typeId ?? ''
+  return typesById.value.get(typeId)?.system === 'task' ? 'tasks' : `type:${typeId}`
 }
+
+const datedTypes = computed(() => {
+  const categories = new Set(entries.value.filter((entry) => entry.kind !== 'daily-note').map(categoryOf))
+  return workspace.types.filter((type) => categories.has(`type:${type.id}`))
+})
 
 const dailyNotes = computed(() => {
   const map = new Map<string, Id>()
@@ -176,7 +182,11 @@ function toggle(key: string) {
 }
 const filterAnchor = ref<HTMLElement | null>(null)
 const filterOpen = ref(false)
-const hiddenCount = computed(() => hidden.size)
+const hiddenCount = computed(() => [
+  'daily-notes', 'tasks',
+  ...datedTypes.value.map((type) => `type:${type.id}`),
+  ...sources.value.map((source) => `source:${source.id}`),
+].filter((key) => hidden.has(key)).length)
 
 // Moving and resizing ------------------------------------------------------------
 // Occurrences of repeating dates ask whether the change is for this one, the following or all.
@@ -320,7 +330,7 @@ async function loadMini() {
       }
       const category = categoryOf(entry)
       if (hidden.has(category)) continue
-      const key = category === 'tasks' ? 'tasks' : category === 'objects' ? 'dated' : 'events'
+      const key = category === 'tasks' ? 'tasks' : entry.kind === 'external' ? 'events' : 'dated'
       for (let day = entry.startDay < range[0]! ? range[0]! : entry.startDay; day <= entry.endDay && day <= range.at(-1)!; day = addDays(day, 1)) {
         const marks = mark(day)
         marks[key] = (marks[key] ?? 0) + 1
@@ -386,9 +396,13 @@ const openNote = (day: string) => {
           <span v-if="hiddenCount" class="rounded bg-hover px-1 text-xs">{{ t('calendar.hiddenCount', { count: hiddenCount }) }}</span>
         </button>
         <PopoverMenu v-model:open="filterOpen" :anchor="filterAnchor" placement="bottom-end" width="15rem">
-          <label v-for="item in [{ key: 'daily-notes', label: t('builtin.type.daily-note.other'), icon: 'ph:calendar-check' }, { key: 'tasks', label: t('builtin.type.task.other'), icon: 'ph:check-circle' }, { key: 'objects', label: t('calendar.datedObjects'), icon: 'ph:cube' }]" :key="item.key" class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm hover:bg-hover">
+          <label v-for="item in [{ key: 'daily-notes', label: t('builtin.type.daily-note.other'), icon: 'ph:calendar-check' }, { key: 'tasks', label: t('builtin.type.task.other'), icon: 'ph:check-circle' }]" :key="item.key" class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm hover:bg-hover">
             <input type="checkbox" class="h-4 w-4 accent-[var(--color-accent)]" :checked="!hidden.has(item.key)" @change="toggle(item.key)" />
             <AppIcon :fallback="item.icon" class="text-ink-soft" /> {{ item.label }}
+          </label>
+          <label v-for="type in datedTypes" :key="type.id" class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm hover:bg-hover">
+            <input type="checkbox" class="h-4 w-4 accent-[var(--color-accent)]" :checked="!hidden.has(`type:${type.id}`)" @change="toggle(`type:${type.id}`)" />
+            <AppIcon :icon="type.icon" fallback="ph:cube" class="text-ink-soft" /> {{ typePluralName(type) }}
           </label>
           <template v-if="sources.length">
             <div class="mx-2.5 my-1 border-t border-line" />

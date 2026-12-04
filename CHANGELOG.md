@@ -6,6 +6,11 @@ GitHub release page.
 
 ## Unreleased
 
+### Changed
+
+- **Calendar: show or hide each type.** The calendar remembers which dated object types you hide
+  on this device.
+
 ### Fixed
 
 - **Subscribed calendars: times without a zone follow the feed's zone.** A feed that names its
