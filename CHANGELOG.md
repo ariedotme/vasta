@@ -23,6 +23,8 @@ GitHub release page.
   link to page or to block, a block menu's Copy, invite links, API tokens, a weblink's address and
   a board's Mermaid failed with "Could not copy…" or did nothing: browsers offer the clipboard
   there only through the older copy command, which Vasta now uses when the clipboard is missing.
+- **A link to a type of another space** (its page, e.g. that space's Tasks) opens that space and
+  shows the page, as a link to an object already does; it showed nothing before.
 
 ## 0.15.0 (2026-12-03)
 

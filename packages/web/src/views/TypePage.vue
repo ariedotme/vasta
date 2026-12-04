@@ -29,7 +29,7 @@ import { kindIcon } from '../lib/properties.ts'
 import { groupOptions, queryContext } from '../lib/query.ts'
 import { keysOf } from '../lib/shortcuts.ts'
 import { meId, sharedSpace } from '../lib/people.ts'
-import { primeSummaries, replaceType, typesById, unsavedTypes } from '../lib/state.ts'
+import { loadWorkspace, primeSummaries, replaceType, typesById, unsavedTypes, workspace } from '../lib/state.ts'
 import { createFromTemplate, currentTemplates, loadTemplates, newTemplate, templatesOf } from '../lib/templates.ts'
 import { copyObjectLink, openObject } from '../lib/open.ts'
 import { METRICS_VIEW, resolveView, viewItem } from '../lib/view-pins.ts'
@@ -49,7 +49,21 @@ async function loadObjects() {
   primeSummaries(objects.value)
   loading.value = false
 }
-onMounted(loadObjects)
+/** A type not among the open space's is being looked up: not "not found" yet. */
+const looking = ref(!type.value)
+let left = false
+onMounted(async () => {
+  // A type of another space (a link to it) opens that space, as an object's does: the page finds
+  // its type among the open space's types. One in the trash stays not found.
+  if (!type.value) {
+    const other = await api.type(props.id).catch(() => undefined)
+    // Gone to another page meanwhile: switching spaces now would be under that page.
+    if (left) return
+    if (other && !other.deletedAt && other.spaceId !== workspace.space?.id) await loadWorkspace(other.spaceId)
+    looking.value = false
+  }
+  await loadObjects()
+})
 
 // Objects of this type created, changed, deleted or restored elsewhere (another page, an undo, a capture).
 let reloadTimer: ReturnType<typeof setTimeout> | undefined
@@ -59,6 +73,7 @@ const stopListening = onChange((event) => {
   reloadTimer = setTimeout(() => void loadObjects(), 300)
 })
 onBeforeUnmount(() => {
+  left = true
   stopListening()
   clearTimeout(reloadTimer)
 })
@@ -726,5 +741,5 @@ async function newMenu(event: MouseEvent) {
       @created="created"
     />
   </div>
-  <div v-else class="grid h-full place-items-center text-sm text-ink-soft">{{ t('views.typeNotFound') }}</div>
+  <div v-else-if="!looking" class="grid h-full place-items-center text-sm text-ink-soft">{{ t('views.typeNotFound') }}</div>
 </template>
