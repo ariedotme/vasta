@@ -13,6 +13,12 @@ GitHub release page.
   read in your zone instead, so a team's 9:00 practice in another zone showed at 9:00 yours. A
   repeating event in a zone the feed doesn't describe also keeps that zone for every occurrence
   and for its end, instead of only its first start.
+- **Enter in ⌘K takes the first row of what you just typed.** After a lower row was picked with
+  the arrows, typing a new line kept the highlight on that row, so Enter right away did nothing
+  (a `/food …` or `/Page …` line was not saved and the palette stayed open) or took another row.
+  A suggestion picked with the arrows after typing `/` also stays picked when the search lands, a
+  new list of suggestions starts on its first row, and after Esc puts suggestions away Enter takes
+  the line.
 
 ## 0.15.0 (2026-12-03)
 
