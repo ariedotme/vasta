@@ -10,6 +10,8 @@ import { spanOf } from './calendar.ts'
 export interface ParsedCalendar {
   /** X-WR-CALNAME, which Google and iCloud set to the calendar's name. */
   name?: string
+  /** X-WR-TIMEZONE, which some calendar services set to the zone of the feed's floating times. */
+  timeZone?: string
   events: { master: ICAL.Event; exceptions: ICAL.Event[] }[]
 }
 
@@ -44,22 +46,30 @@ export function parseCalendar(text: string): ParsedCalendar {
     }
   }
   const name = calendar.getFirstPropertyValue('x-wr-calname')
-  return { ...(typeof name === 'string' && name.trim() ? { name: name.trim() } : {}), events }
+  const timeZone = String(calendar.getFirstPropertyValue('x-wr-timezone') ?? '').trim()
+  return {
+    ...(typeof name === 'string' && name.trim() ? { name: name.trim() } : {}),
+    ...(timeZone && isValidTimeZone(timeZone) ? { timeZone } : {}),
+    events,
+  }
 }
 
-/** The instant of a date-time, in its own zone when known, else in the viewer's. */
+/** The TZID of a zone without a VTIMEZONE: ical.js keeps it on the start only (its types omit it). */
+function tzidOf(time: ICAL.Time): string | undefined {
+  const tzid = (time as ICAL.Time & { timezone?: string }).timezone
+  return tzid && isValidTimeZone(tzid) ? tzid : undefined
+}
+
+/** The instant of a date-time, in its own zone when known, else in `timeZone` (the feed's, else the viewer's). */
 function toInstant(time: ICAL.Time, timeZone: string): number {
   const zone = time.zone
   if (zone && zone !== ICAL.Timezone.localTimezone && zone.tzid !== 'floating') return time.toUnixTime() * 1000
-  // ical.js keeps the TZID of a zone without a VTIMEZONE here; its types omit it.
-  const tzid = (time as ICAL.Time & { timezone?: string }).timezone
-  const resolved = tzid && isValidTimeZone(tzid) ? tzid : timeZone
-  return instantOf({ year: time.year, month: time.month, day: time.day, hour: time.hour, minute: time.minute, second: time.second }, resolved)
+  return instantOf({ year: time.year, month: time.month, day: time.day, hour: time.hour, minute: time.minute, second: time.second }, tzidOf(time) ?? timeZone)
 }
 
 const dayOf = (time: ICAL.Time) => time.toString().slice(0, 10)
 
-function entryFor(event: ICAL.Event, start: ICAL.Time, end: ICAL.Time | undefined, sourceId: Id, recurring: boolean, timeZone: string): CalendarEntry {
+function entryFor(event: ICAL.Event, start: ICAL.Time, end: ICAL.Time | undefined, sourceId: Id, recurring: boolean, timeZone: string, floatingZone: string): CalendarEntry {
   const base = {
     kind: 'external' as const,
     sourceId,
@@ -85,8 +95,10 @@ function entryFor(event: ICAL.Event, start: ICAL.Time, end: ICAL.Time | undefine
       endDay,
     }
   }
-  const startIso = new Date(toInstant(start, timeZone)).toISOString()
-  const endMs = end ? toInstant(end, timeZone) : undefined
+  // Occurrences and computed ends lose a TZID without a VTIMEZONE; the event's own start keeps it.
+  const zone = tzidOf(event.startDate) ?? floatingZone
+  const startIso = new Date(toInstant(start, zone)).toISOString()
+  const endMs = end ? toInstant(end, zone) : undefined
   const endIso = endMs !== undefined && endMs > Date.parse(startIso) ? new Date(endMs).toISOString() : undefined
   return {
     ...base,
@@ -106,6 +118,8 @@ export function calendarEntries(parsed: ParsedCalendar, sourceId: Id, range: Day
   // Margins of a day cover events whose own zone puts them on another day than the viewer's.
   const rangeStart = startOfDay(addDays(range.from, -1), timeZone)
   const rangeEnd = startOfDay(addDays(range.to, 2), timeZone)
+  // Times without a zone are in the feed's zone when it names one (a club's feed read elsewhere).
+  const floatingZone = parsed.timeZone ?? timeZone
   const entries: CalendarEntry[] = []
   const keep = (entry: CalendarEntry) => {
     if (entry.startDay <= range.to && entry.endDay >= range.from) entries.push(entry)
@@ -113,19 +127,20 @@ export function calendarEntries(parsed: ParsedCalendar, sourceId: Id, range: Day
 
   for (const { master } of parsed.events) {
     if (!master.isRecurring()) {
-      if (!cancelled(master)) keep(entryFor(master, master.startDate, master.endDate, sourceId, false, timeZone))
+      if (!cancelled(master)) keep(entryFor(master, master.startDate, master.endDate, sourceId, false, timeZone, floatingZone))
       continue
     }
     const durationMs = master.duration ? master.duration.toSeconds() * 1000 : 0
+    const zone = tzidOf(master.startDate) ?? floatingZone
     const iterator = master.iterator()
     for (let step = 0, next = iterator.next(); next && step < MAX_STEPS; step++, next = iterator.next()) {
       // Stop by the series' own times; a moved occurrence is kept or dropped by its new times below.
-      const scheduledMs = next.isDate ? Date.parse(`${dayOf(next)}T00:00:00Z`) : toInstant(next, timeZone)
+      const scheduledMs = next.isDate ? Date.parse(`${dayOf(next)}T00:00:00Z`) : toInstant(next, zone)
       if (scheduledMs >= rangeEnd) break
       if (scheduledMs + durationMs < rangeStart && !(master.exceptions as unknown as Record<string, unknown>)[next.toString()]) continue
       const details = master.getOccurrenceDetails(next)
       if (cancelled(details.item)) continue
-      keep(entryFor(details.item, details.startDate, details.endDate, sourceId, true, timeZone))
+      keep(entryFor(details.item, details.startDate, details.endDate, sourceId, true, timeZone, floatingZone))
     }
   }
   return entries

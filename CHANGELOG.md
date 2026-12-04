@@ -8,6 +8,11 @@ GitHub release page.
 
 ### Fixed
 
+- **Subscribed calendars: times without a zone follow the feed's zone.** A feed that names its
+  zone (X-WR-TIMEZONE, as some calendar services write it) and gives times without one had them
+  read in your zone instead, so a team's 9:00 practice in another zone showed at 9:00 yours. A
+  repeating event in a zone the feed doesn't describe also keeps that zone for every occurrence
+  and for its end, instead of only its first start.
 - **Enter in ⌘K takes the first row of what you just typed.** After a lower row was picked with
   the arrows, typing a new line kept the highlight on that row, so Enter right away did nothing
   (a `/food …` or `/Page …` line was not saved and the palette stayed open) or took another row.
