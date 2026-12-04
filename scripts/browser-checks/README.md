@@ -30,6 +30,7 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node typelink.mjs [chromium|webkit] [base]   # a /t/ link to a type of another space opens that space (page load and in-app); a missing, trashed or unshared type stays not found; MODE=json also: no "not found" while a slow lookup runs, and leaving before it ends does not switch spaces
     node capture.mjs [base]      # /Type in quick capture (embedded in today's note), a relation's values, ⌘K, the panel's bridge (MODE=json too)
     node toggles.mjs [base]      # Tab nests under the line above (a toggle), ⇧Tab takes it out, /Toggle on a written line (MODE=json too)
+    node todo.mjs [chromium|webkit] [base]   # to-do checkboxes sit level with their item's first line (one line, wrapped, nested)
     node blockrefs.mjs [base]    # @Title#… mentions a block, @@ embeds one read-only; it follows edits; links open the block (MODE=json too)
     node channels.mjs [base]     # Settings › Capture channels and Telegram's chats (the bot's state faked)
     node inbox.mjs [base]        # Settings › Inbox: the word for reviewed items, fading, in the inbox and the daily note

@@ -157,7 +157,9 @@ html.vasta-popup body {
 .vasta-doc li > p { margin: 0.1rem 0; }
 .vasta-doc ul[data-type='taskList'] { list-style: none; padding-left: 0.2rem; }
 .vasta-doc ul[data-type='taskList'] li { display: flex; gap: 0.5rem; align-items: flex-start; }
-.vasta-doc ul[data-type='taskList'] li > label { margin-top: 0.3rem; }
+/* The checkbox sits in a box one text line tall, level with the item's first line, whatever the font. */
+.vasta-doc ul[data-type='taskList'] li > label { display: flex; align-items: center; height: 1lh; }
+.vasta-doc ul[data-type='taskList'] li > label > input { margin: 0; }
 .vasta-doc ul[data-type='taskList'] li > div { flex: 1; }
 .vasta-doc ul[data-type='taskList'] li[data-checked='true'] > div { color: var(--color-ink-faint); text-decoration: line-through; }
 .vasta-doc blockquote { border-left: 3px solid var(--color-line-strong); padding-left: 0.9rem; color: var(--color-ink-soft); }
