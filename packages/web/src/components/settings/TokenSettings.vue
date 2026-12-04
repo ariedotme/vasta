@@ -5,6 +5,7 @@
 import { computed, onMounted, ref } from 'vue'
 import type { ApiToken, TokenScope } from '@vasta/core'
 import { api } from '../../lib/api.ts'
+import { copyText } from '../../lib/clipboard.ts'
 import { formatRelative } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
 import { confirmDialog } from '../../lib/overlays.ts'
@@ -69,7 +70,7 @@ async function revoke(token: ApiToken) {
 
 async function copy(what: string, text: string) {
   try {
-    await navigator.clipboard.writeText(text)
+    await copyText(text)
     copied.value = what
     setTimeout(() => (copied.value = ''), 1500)
   } catch {}

@@ -7,6 +7,7 @@
 import { onMounted, ref } from 'vue'
 import type { Id, SpaceRole } from '@vasta/core'
 import { authApi, type ServerAccounts } from '../../lib/api.ts'
+import { copyText } from '../../lib/clipboard.ts'
 import { formatRelative } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
 import { confirmDialog } from '../../lib/overlays.ts'
@@ -71,7 +72,7 @@ async function revoke(id: Id) {
 
 async function copy() {
   try {
-    await navigator.clipboard.writeText(link.value)
+    await copyText(link.value)
     copied.value = true
     setTimeout(() => (copied.value = false), 1500)
   } catch {}

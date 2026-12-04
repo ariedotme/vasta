@@ -8,6 +8,7 @@ import type { LocationQueryRaw, RouteLocationRaw } from 'vue-router'
 import type { Id } from '@vasta/core'
 import { paneNavigation, router } from '../router.ts'
 import { isPhone } from './viewport.ts'
+import { copyText } from './clipboard.ts'
 import { lastError, notice } from './state.ts'
 
 export type OpenPlace = 'page' | 'pane'
@@ -38,7 +39,7 @@ export async function copyObjectLink(objectId: Id) {
   const path = `o/${objectId}`
   const desktop = '__TAURI_INTERNALS__' in window
   try {
-    await navigator.clipboard.writeText(desktop ? `vasta://${path}` : `${location.origin}/${path}`)
+    await copyText(desktop ? `vasta://${path}` : `${location.origin}/${path}`)
     notice.value = { message: 'Link to the page copied' }
   } catch {
     lastError.value = 'Could not copy the link'
