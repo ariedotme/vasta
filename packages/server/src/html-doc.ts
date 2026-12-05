@@ -2,6 +2,7 @@
 // editor schema knows survives: paragraphs, headings, lists, quotes, code, rules, tables, and
 // bold/italic/strike/code/link marks. Images, media and scripts are dropped.
 import type { DocMark, DocNode } from '@vasta/core'
+import { isAllowedLink } from '@vasta/editor-schema/links'
 
 /** Stop converting past this many top-level blocks; the rest of a huge page is not worth keeping. */
 const MAX_BLOCKS = 3000
@@ -33,7 +34,7 @@ function href(element: Element, baseUrl: string): string | undefined {
   if (!raw || raw.startsWith('#')) return undefined
   try {
     const url = new URL(raw, baseUrl)
-    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.toString() : undefined
+    return isAllowedLink(url.href) ? url.toString() : undefined
   } catch {
     return undefined
   }

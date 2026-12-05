@@ -10,6 +10,15 @@ GitHub release page.
 
 - **Calendar: show or hide each type.** The calendar remembers which dated object types you hide
   on this device. ([#99](https://github.com/ariedotme/vasta/pull/99), @Tejaa11)
+- **Links to other apps: one list of link types, everywhere.** Which links worked depended on
+  where they were: a `tel:` link worked in a note but not in the Inbox, and a link to an email as
+  Apple Mail copies it (`message://…`) lost its address. Notes, previews (Inbox, board cards,
+  templates), saved web pages, URL properties and the desktop app now follow the same list: web,
+  mail and phone links as before, plus Apple Mail's `message:` links, also when pasted on their
+  own. Anything not on the list stays plain text; in a URL property too, where a value such as
+  `javascript:…` used to show as a link. The desktop app asks before it opens a link in another
+  app for the newly opened types ("Open", "Always Open" for that type, "Cancel"); web, mail and
+  phone links open as before. ([#104](https://github.com/ariedotme/vasta/pull/104), @bokehsec)
 
 ### Fixed
 

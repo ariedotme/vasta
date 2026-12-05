@@ -12,6 +12,7 @@
 // (local.rs): the window then shows that one, and the app logs its user in.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod links;
 mod local;
 #[cfg(target_os = "macos")]
 mod panel;
@@ -23,6 +24,7 @@ mod takeover;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
+use links::{link_action, shorten, LinkAction};
 use settings::Settings;
 use tauri::ipc::CapabilityBuilder;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -31,7 +33,7 @@ use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
 use tauri_plugin_deep_link::DeepLinkExt;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
@@ -296,19 +298,58 @@ fn with_query_and_fragment(mut path: String, link: &Url) -> String {
 }
 
 /// Links that would open a new window (target=_blank, window.open): pages of the server get a new
-/// app window (e.g. an image opened from a note), everything else opens in the default browser.
+/// app window (e.g. an image opened from a note), links of the types on the shared list (links.rs)
+/// open in the app that handles them, some after asking, and anything else is dropped.
 fn new_window_response(app: &AppHandle, url: Url) -> NewWindowResponse<tauri::Wry> {
     #[cfg(debug_assertions)]
     eprintln!("new window: {url}");
     if server(app).is_some_and(|server| same_origin(&url, &server)) {
         return NewWindowResponse::Allow;
     }
-    if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
-        if let Err(error) = app.opener().open_url(url.as_str(), None::<&str>) {
-            eprintln!("Could not open {url}: {error}");
-        }
+    let saved = state(app).settings.lock().unwrap().open_links.clone();
+    match link_action(url.scheme(), &saved) {
+        LinkAction::Open => open_link(app, &url),
+        LinkAction::Ask => ask_to_open_link(app, url),
+        LinkAction::Refuse => {}
     }
     NewWindowResponse::Deny
+}
+
+fn open_link(app: &AppHandle, url: &Url) {
+    if let Err(error) = app.opener().open_url(url.as_str(), None::<&str>) {
+        eprintln!("Could not open {url}: {error}");
+    }
+}
+
+/// Asks before opening a link of a type the app did not open before. The window's handler runs on
+/// the main thread, so the question is shown without blocking and the answer handled when it comes.
+fn ask_to_open_link(app: &AppHandle, url: Url) {
+    const OPEN: &str = "Open";
+    const ALWAYS: &str = "Always Open";
+    const CANCEL: &str = "Cancel";
+    let scheme = url.scheme().to_string();
+    let text = format!("Open this link in another app?\n\n{}\n\n\"{ALWAYS}\" stops asking for {scheme}: links on this computer.", shorten(url.as_str()));
+    let mut dialog = app.dialog().message(text).title("Vasta").kind(MessageDialogKind::Info).buttons(MessageDialogButtons::YesNoCancelCustom(OPEN.into(), ALWAYS.into(), CANCEL.into()));
+    if let Some(window) = main_window(app) {
+        dialog = dialog.parent(&window);
+    }
+    let handle = app.clone();
+    dialog.show_with_result(move |answer| {
+        // The plugin names the pressed button by its label on some systems and as Yes/No/Cancel on others.
+        let always = matches!(&answer, MessageDialogResult::No) || matches!(&answer, MessageDialogResult::Custom(label) if label == ALWAYS);
+        let open = always || matches!(&answer, MessageDialogResult::Yes) || matches!(&answer, MessageDialogResult::Custom(label) if label == OPEN);
+        if always {
+            let app_state = state(&handle);
+            let mut settings = app_state.settings.lock().unwrap();
+            if !settings.open_links.contains(&scheme) {
+                settings.open_links.push(scheme);
+                settings.save(&handle);
+            }
+        }
+        if open {
+            open_link(&handle, &url);
+        }
+    });
 }
 
 // The connect page's commands (capabilities/default.json limits them to the bundled page).

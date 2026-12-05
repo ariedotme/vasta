@@ -34,10 +34,15 @@ only UI. People without a server can let the app run one on their computer
 - **External links** (`target="_blank"`, which every link to another site in the web app uses)
   open in the default browser. Links to the server's own pages (an image opened from a note) open
   in a new app window. The opener plugin's own link interception is off: it would call Tauri
-  from the page, which has no access.
+  from the page, which has no access. Only link types on the shared list open
+  (`packages/editor-schema/src/link-schemes.json`, which the app reads at compile time, so the web
+  app and the app never disagree; `links.rs`): `http`, `https`, `mailto` and `tel` open at once, any
+  other type on the list (`message`, `ftp`, `sms`…) asks first, in a native dialog with Cancel, Open
+  and Always Open, which saves the type in `settings.json` (`openLinks`). Types not on the list
+  (`javascript:`, `data:`, `file:`…) do nothing. Adding a type is one line in that file.
 - Settings live in `settings.json` in the app's config folder (macOS:
   `~/Library/Application Support/io.github.ariedotme.vasta/`): `server`, `visited` and optionally
-  `shortcut`, `local` and `localPort`. The web data (service worker caches, OPFS replica) is WebKit's store for the app
+  `shortcut`, `local`, `localPort` and `openLinks` (the link types to open without asking). The web data (service worker caches, OPFS replica) is WebKit's store for the app
   (macOS: `~/Library/WebKit/io.github.ariedotme.vasta/`).
 
 ## On this computer
@@ -122,7 +127,7 @@ vasta vasta user passwd <username>`; `vasta user list` shows the name).
 | Title bar (macOS) | None, as in Capacities (0.1.9): the window's close, minimize and zoom buttons sit in the page's top-left corner (`TitleBarStyle::Overlay`, `traffic_light_position` centering them in the 48px top bar). The app tells the web app (`overlayTitleBar` in `window.__VASTA_DESKTOP__`), which leaves them room in the sidebar's top row (and makes the sidebar a little wider) or in the top bar when the sidebar is hidden, puts the offline/update banner under the top bar, and drops the room in full screen. The top bars move the window and a double click zooms it (`data-tauri-drag-region="deep"`, so buttons and links in them still work); the server's pages and the connect page get `core:window:allow-start-dragging` and `allow-internal-toggle-maximize` for it. Older apps keep the title bar and the web app lays out as before. |
 | Transparent panel | The capture panel's window is transparent on macOS, which needs Tauri's `macos-private-api` (`macOSPrivateApi` in `tauri.conf.json`; fine outside the Mac App Store). |
 | macOS menus | Vasta (About, Settings… ⌘,, Services, Hide, Close Vasta ⌘Q, Quit Vasta), Edit, Window. |
-| Links | External links open in the default browser. |
+| Links | External links open in the default browser; other listed types (Apple Mail's `message:` links…) ask first, with an "always open" choice (see External links). |
 | `vasta://` links | `vasta://o/<id>`, `vasta://o/<id>#b-<block>` (a link to a block, 0.1.6), `vasta://day/2026-10-19`, `vasta://capture`, `vasta://today`, or any path of the web app. |
 | Open at login | From the menu-bar item. It starts hidden in the menu bar. |
 | Updates | Checked 20 s after start, then every 6 hours, and from the menu: `<server>/desktop/latest.json`, signed with the updater key. It asks (bringing the window forward) before installing, then restarts. The web app inside updates with the server, as in a browser: when the server has a newer build, its banner says "Update" in the app (not "Reload"), and the button (`update_app`, 0.1.8) offers a newer desktop version first, with the same dialog, and reloads the window when there is none. Older apps reload. |
@@ -185,7 +190,7 @@ Playwright cannot drive the Tauri window. Before a release, on the Mac, with the
 3. ⌘⇧Space from another app: the floating panel, focused; Esc closes it (the draft stays) and the
    other app gets the focus back. Capture a text with a link: the panel hides, and the Inbox shows
    it with "Desktop app" and a weblink card. With Vasta's window in front: its own dialog.
-4. A link to another site (a weblink card) opens in the default browser; the window stays.
+4. A link to another site (a weblink card) opens in the default browser; the window stays. A `message://%3Cid@host%3E` link in a note asks "Open this link in another app?"; Open opens Mail, Cancel does nothing, Always Open saves `message` in `settings.json` and later ones open without asking.
 5. Close the window: the app stays in the menu bar; the menu-bar icon and the Dock icon bring it
    back. Menu-bar item: Today opens today's note; Open at Login toggles (check System Settings ›
    General › Login Items); Change Server… shows the connect page with Cancel. ⌘, opens Settings;

@@ -5,6 +5,7 @@ import type { FormulaSubject, PropertyDef, PropertyValue } from '@vasta/core'
 import { chip } from '../lib/colors.ts'
 import { formatDate } from '../lib/format.ts'
 import { optionLabel, t } from '../lib/i18n.ts'
+import { showsAsLink } from '../lib/links.ts'
 import { formatFormula, formulaValue } from '../lib/properties.ts'
 import AppIcon from './AppIcon.vue'
 import ObjectChip from './ObjectChip.vue'
@@ -37,6 +38,6 @@ const formula = computed(() => (props.def.kind === 'formula' && props.object ? f
   </span>
   <span v-else-if="value.kind === 'date'" class="whitespace-nowrap">{{ formatDate(value.value) }}</span>
   <AppIcon v-else-if="value.kind === 'checkbox'" :fallback="value.value ? 'ph:check-square-fill' : 'ph:square'" class="text-ink-soft" />
-  <a v-else-if="value.kind === 'url'" :href="value.value" target="_blank" rel="noopener noreferrer" class="truncate text-accent hover:underline" @click.stop>{{ value.value }}</a>
+  <a v-else-if="value.kind === 'url' && showsAsLink(value.value)" :href="value.value" target="_blank" rel="noopener noreferrer" class="truncate text-accent hover:underline" @click.stop>{{ value.value }}</a>
   <span v-else :class="wrap ? 'whitespace-pre-wrap break-words' : 'truncate'">{{ value.value }}</span>
 </template>

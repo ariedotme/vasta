@@ -49,6 +49,9 @@ side, shown on the objects it links to: "Wrote" for a book's Author, on a person
 (options with colors; an option with a `status` category drives task and kanban behavior),
 `person` (members of the space by user id, single or multiple: see [People](#people)) and
 `formula` (a value computed from the object's other fields, see [Formulas](#formulas)).
+A `url` value is a link when it has no scheme or one on the list of link types
+(`packages/editor-schema/src/link-schemes.json`, shared with the editor, previews and the desktop
+app); `javascript:` and other types show as text.
 The built-in Task has `status`, `due`, `assignee` (a single person, added to older spaces once,
 after Due) and `priority`.
 Title, description, icon, cover, color, parent, aliases, tags and collections are fixed fields on

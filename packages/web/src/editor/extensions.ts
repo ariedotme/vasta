@@ -24,6 +24,7 @@ import {
   VastaStarterKit,
   VastaTableKit,
 } from '@vasta/editor-schema'
+import { isAllowedLink } from '@vasta/editor-schema/links'
 import { listBlocks, type ColorName, type Id, type ObjectRecord, type ObjectSummary } from '@vasta/core'
 import type * as Y from 'yjs'
 import { groupClasses, highlightClasses } from '../lib/colors.ts'
@@ -221,14 +222,17 @@ const UrlPaste = Extension.create({
         key: new PluginKey('url-paste'),
         props: {
           handlePaste: (view, event) => {
-            const url = bareUrl(event.clipboardData?.getData('text/plain') ?? '')
+            const text = (event.clipboardData?.getData('text/plain') ?? '').trim()
+            // Another listed type (message://…) becomes a link to the whole text, with no weblink offered: linkify would find an email inside it.
+            const other = !/\s/.test(text) && !/^https?:/i.test(text) && isAllowedLink(text) ? text : undefined
+            const url = other ?? bareUrl(text)
             const { selection, schema } = view.state
             // With text selected, the link extension turns the selection into a link.
             if (!url || !selection.empty || selection.$from.parent.type.spec.code || !schema.marks.link) return false
             const from = selection.from
             view.dispatch(view.state.tr.insert(from, schema.text(url, [schema.marks.link.create({ href: url })])))
             // A link to this app's own pages (a block, an object) stays a link.
-            if (new URL(url).origin !== location.origin) offerWeblink(editor, url, from, from + url.length)
+            if (!other && new URL(url).origin !== location.origin) offerWeblink(editor, url, from, from + url.length)
             return true
           },
         },

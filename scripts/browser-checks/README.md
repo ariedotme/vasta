@@ -26,6 +26,7 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node blocks.mjs [chromium|webkit] [base]   # block colors, copy link to block, opening it, ids of duplicates (MODE=json too)
     node quotes.mjs [chromium|webkit] [base]   # save a passage as a quote, open it from the highlight, delete it (MODE=json too)
     node handover.mjs [base]     # a second tab takes the replica over when the first closes
+    node mail-links.mjs [base]   # link types: an Apple Mail message: link pasted into a captured item stays a link, is saved and shows in the Inbox, a bare message://… pasted is one link, Re:meeting typed stays text, a javascript: link (pasted or in a URL property) does not become a link (MODE=json too)
     node palette.mjs [chromium|webkit] [base]   # ⌘K: typing after an arrow pick puts the highlight back on the first row (Enter acts on it); Esc on suggestions leaves the line highlighted; a suggestion picked stays picked when a slow search lands, and a new list that lands late starts on its first row (MODE=json); reopening starts on the first row
     node typelink.mjs [chromium|webkit] [base]   # a /t/ link to a type of another space opens that space (page load and in-app); a missing, trashed or unshared type stays not found; MODE=json also: no "not found" while a slow lookup runs, and leaving before it ends does not switch spaces
     node capture.mjs [base]      # /Type in quick capture (embedded in today's note), a relation's values, ⌘K, the panel's bridge (MODE=json too)
