@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./yjs": "./src/yjs.ts"
+    "./yjs": "./src/yjs.ts",
+    "./links": "./src/links.ts"
   },
   "dependencies": {
     "@tiptap/core": "3.32.0",

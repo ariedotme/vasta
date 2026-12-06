@@ -3,6 +3,7 @@
 // diagrams drawn), mentions and embedded objects; other containers show their children.
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 import type { DocMark, DocNode } from '@vasta/core'
+import { isAllowedLink } from '@vasta/editor-schema/links'
 import { displayTitle } from '../lib/format.ts'
 import { imageOf } from '../lib/media.ts'
 import { iconTextClasses } from '../lib/colors.ts'
@@ -13,7 +14,7 @@ import MermaidDiagram from './MermaidDiagram.vue'
 import ObjectChip from './ObjectChip.vue'
 import ObjectLink from './ObjectLink.vue'
 
-const safeHref = (href: string) => (/^(https?:|mailto:)/i.test(href) ? href : undefined)
+const safeHref = (href: string) => (isAllowedLink(href) ? href : undefined)
 
 function withMark(child: VNode | string, mark: DocMark): VNode | string {
   switch (mark.type) {

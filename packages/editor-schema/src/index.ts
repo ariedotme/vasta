@@ -10,6 +10,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { TableKit } from '@tiptap/extension-table'
 import StarterKit from '@tiptap/starter-kit'
 import type { Node as PmNode, Schema } from '@tiptap/pm/model'
+import { linkScheme, isAllowedLink } from './links.ts'
 
 const jsonAttr = (name: string) => ({
   default: null,
@@ -23,7 +24,14 @@ const jsonAttr = (name: string) => ({
 export const VastaStarterKit = StarterKit.configure({
   heading: { levels: [1, 2, 3, 4] },
   underline: false,
-  link: { openOnClick: true, autolink: true, HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' } },
+  link: {
+    openOnClick: true,
+    autolink: true,
+    // A link type is allowed when it is on the shared list (links.ts); a link without one (relative) keeps TipTap's answer.
+    // Not TipTap's `protocols` option: it registers each type with linkify and warns for every editor made after the first.
+    isAllowedUri: (url, ctx) => (linkScheme(url) ? isAllowedLink(url) : ctx.defaultValidate(url)),
+    HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' },
+  },
   codeBlock: false,
 })
 

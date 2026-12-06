@@ -82,6 +82,12 @@ describe('html to blocks', () => {
     expect(blocks[4]!.content![1]).toEqual({ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'paragraph' }] }] })
   })
 
+  it('keeps links of the types on the shared list and drops the rest', () => {
+    const { document } = parseHTML('<div><p><a href="message://%3Cabc@mail.example.com%3E">mail</a> <a href="javascript:alert(1)">js</a> <a href="data:text/html,x">data</a> <a href="java&#9;script:alert(1)">tab</a> <a href="mailto:a@b.c">to</a> <a href="/rel">rel</a></p></div>')
+    const hrefs = htmlToBlocks(document.querySelector('div')!, 'https://site.example/page')[0]!.content!.map((node) => node.marks?.find((mark) => mark.type === 'link')?.attrs?.href)
+    expect(hrefs.filter((href) => href)).toEqual(['message://%3Cabc@mail.example.com%3E', 'mailto:a@b.c', 'https://site.example/rel'])
+  })
+
   it('reads the main text of an article', () => {
     const readable = readableText(ARTICLE, 'https://site.example/story')!
     const types = readable.doc.content.map((b) => b.type)

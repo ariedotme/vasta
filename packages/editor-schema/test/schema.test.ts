@@ -2,6 +2,7 @@ import { getSchema, type AnyExtension } from '@tiptap/core'
 import { Node as PmNode } from '@tiptap/pm/model'
 import { describe, expect, it, vi } from 'vitest'
 import { blockIdFixes, describeSchema, vastaSchema } from '../src/index.ts'
+import { LINK_SCHEMES } from '../src/links.ts'
 import { Y, contentToYDoc, loadYDoc, markDeletions, normalizeDoc, readContent, textFields, writeContent, type JsonDoc, type JsonNode } from '../src/yjs.ts'
 
 // The web editor's extensions without the browser: views and app state are stubbed, they do not
@@ -154,5 +155,22 @@ describe('editor schema', () => {
     const fragment = ydoc.getXmlFragment('body')
     fragment.insert(0, [new Y.XmlElement('mystery'), new Y.XmlElement('paragraph')])
     expect(readContent(ydoc)).toEqual({ body: { type: 'doc', content: [paragraph()] } })
+  })
+
+  it('renders and keeps links of the types on the shared list, and refuses script-like and unknown ones', () => {
+    const link = vastaSchema().marks.link!
+    // The href a link renders (no DOM here, so its toDOM spec is read directly), and whether a
+    // pasted <a href> keeps its link.
+    const rendered = (href: string) => String((link.spec.toDOM!(link.create({ href }), true) as [string, Record<string, unknown>])[1].href)
+    const pasted = (href: string) => (link.spec.parseDOM![0]!.getAttrs as (dom: unknown) => unknown)({ getAttribute: () => href }) !== false
+    const listed = LINK_SCHEMES.map((scheme) => `${scheme}:x`)
+    for (const href of [...listed, ...listed.map((href) => href.toUpperCase()), 'message://%3Cabc123@mail.example.com%3E', 'message:%3Cabc123@mail.example.com%3E', '/relative', '#top', 'example.com']) {
+      expect(rendered(href)).toBe(href)
+      expect(pasted(href)).toBe(true)
+    }
+    for (const href of ['javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', '\u0001javascript:alert(1)', 'java\tscript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'vbscript:msgbox(1)', 'messages://x', 'xmessage://x', 'file:///etc/passwd', 'Re:meeting']) {
+      expect(rendered(href)).toBe('')
+      expect(pasted(href)).toBe(false)
+    }
   })
 })

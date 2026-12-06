@@ -6,6 +6,7 @@ import type { ObjectSummary, PropertyDef, PropertyValue, SelectOption, SelectPro
 import { createObject } from '../lib/actions.ts'
 import { chip, colorNames } from '../lib/colors.ts'
 import { optionLabel, t } from '../lib/i18n.ts'
+import { showsAsLink } from '../lib/links.ts'
 import AppIcon from './AppIcon.vue'
 import DateValueEditor from './DateValueEditor.vue'
 import ObjectChip from './ObjectChip.vue'
@@ -154,7 +155,7 @@ function removeRelation(id: string) {
         @keydown.esc="cancel"
         @blur="emit('close')"
       />
-      <a v-if="text" :href="text" target="_blank" rel="noopener noreferrer" class="text-ink-faint hover:text-accent"><AppIcon fallback="ph:arrow-square-out" /></a>
+      <a v-if="text && showsAsLink(text)" :href="text" target="_blank" rel="noopener noreferrer" class="text-ink-faint hover:text-accent"><AppIcon fallback="ph:arrow-square-out" /></a>
     </div>
 
     <input

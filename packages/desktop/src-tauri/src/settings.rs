@@ -28,6 +28,9 @@ pub struct Settings {
     /// A short random id of this install, naming its token on the server ("Mac 3f2a").
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device: Option<String>,
+    /// Link types (URL schemes, e.g. "message") the user chose to always open without asking (links.rs).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub open_links: Vec<String>,
 }
 
 impl Settings {
