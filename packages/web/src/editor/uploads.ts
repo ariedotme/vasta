@@ -7,6 +7,7 @@ import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import { api, MAX_UPLOAD_BYTES } from '../lib/api.ts'
 import { t } from '../lib/i18n.ts'
+import { registerFileDrop } from '../lib/file-drop.ts'
 import { lastError, primeFromObject, refreshCounts, typesById, workspace } from '../lib/state.ts'
 
 type Meta = { add: { id: string; pos: number; file: File; preview?: string } } | { remove: string }
@@ -87,8 +88,8 @@ export function pickImages(editor: Editor) {
 const filesOf = (data: DataTransfer | null | undefined) => [...(data?.files ?? [])]
 
 // The editor is only as tall as its text, so a file dropped on the rest of the note never reaches
-// handleDrop, and outside a note the browser opens the file. These listeners stay up for the whole
-// app: on a note the file is embedded, and anywhere else the drop is ignored.
+// handleDrop. The window listeners live in lib/file-drop.ts from startup; these handlers take over
+// once this module loads. On a note the file is embedded, and anywhere else the drop is ignored.
 const editors = new Set<EditorView>()
 let dropLine: HTMLElement | undefined
 
@@ -143,6 +144,11 @@ function hideDropLine() {
 
 function onFileDragOver(event: DragEvent) {
   if (!fileDrag(event)) return
+  // A whiteboard or dashboard already accepted this drag (a file drag can also carry text/uri-list).
+  if (event.defaultPrevented) {
+    hideDropLine()
+    return
+  }
   event.preventDefault()
   const target = event.target
   const overText = target instanceof Element && !!target.closest('.vasta-doc')
@@ -184,11 +190,7 @@ function unwatchEditor(view: EditorView) {
   if (dropLine?.parentElement === view.dom.parentElement) hideDropLine()
 }
 
-if (typeof window !== 'undefined') {
-  window.addEventListener('dragover', onFileDragOver)
-  window.addEventListener('drop', onFileDrop)
-  window.addEventListener('dragleave', onFileDragLeave)
-}
+registerFileDrop({ dragover: onFileDragOver, drop: onFileDrop, dragleave: onFileDragLeave })
 
 export const Uploads = Extension.create({
   name: 'vastaUploads',

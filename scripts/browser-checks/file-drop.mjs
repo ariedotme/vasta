@@ -25,6 +25,29 @@ async function until(check, what, timeout = 15000) {
   }
 }
 
+// Settings is open before any note, and the editor module is blocked, so only a listener
+// installed at startup can refuse the drag. The built app on 5184 names that module with a hash.
+if (base === 'http://127.0.0.1:5183') {
+  const early = await browser.newPage()
+  await early.route('**/uploads.ts*', (route) => route.abort())
+  await early.goto(base)
+  await early.fill('#login-username', 'tester')
+  await early.fill('#login-password', 'test-password')
+  await early.click('button[type=submit]')
+  await early.waitForSelector('nav', { timeout: 30000 })
+  await early.goto(`${base}/settings`)
+  const caught = await early.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], 'dot.png', { type: 'image/png' }))
+    const event = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data })
+    document.body.dispatchEvent(event)
+    return event.defaultPrevented && data.dropEffect === 'none'
+  }, png)
+  if (!caught) throw new Error('a file drag on Settings was not refused before the editor loaded')
+  await early.close()
+}
+
 await page.goto(base)
 await page.fill('#login-username', 'tester')
 await page.fill('#login-password', 'test-password')
@@ -41,6 +64,25 @@ const created = await (
 ).json()
 await page.goto(`${base}/o/${created.id}`)
 await page.waitForSelector('.vasta-doc')
+
+// A synthetic file drag will not keep dropEffect 'copy' or 'link' in Chromium, so the proof is the
+// bar: an earlier handler already accepted the drag, and the note target must not appear.
+const leftAlone = await page.evaluate(() => {
+  const article = document.querySelector('article')
+  const doc = document.querySelector('.vasta-doc').getBoundingClientRect()
+  const bounds = article.getBoundingClientRect()
+  const x = bounds.left + Math.min(bounds.width / 2, 200)
+  const y = Math.min(bounds.bottom - 12, Math.max(doc.bottom + 36, doc.bottom + 8), window.innerHeight - 8)
+  const hit = document.elementFromPoint(x, y)
+  const onEarly = (event) => event.preventDefault()
+  hit.addEventListener('dragover', onEarly, true)
+  const data = new DataTransfer()
+  data.items.add(new File([new Uint8Array([1])], 'dot.png', { type: 'image/png' }))
+  hit.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: data }))
+  hit.removeEventListener('dragover', onEarly, true)
+  return !!document.querySelector('.vasta-drop-line:not([hidden])')
+})
+if (leftAlone) throw new Error('an accepted drag still showed the note drop target')
 
 /** Dispatch a file drag at a point and return how many pictures the note shows. */
 async function dropFile(point) {
