@@ -144,7 +144,7 @@ function hideDropLine() {
 
 function onFileDragOver(event: DragEvent) {
   if (!fileDrag(event)) return
-  // A whiteboard or dashboard already accepted this drag (a file drag can also carry text/uri-list).
+  // Already accepted: by the text itself, a whiteboard or a dashboard (a file drag can also carry text/uri-list).
   if (event.defaultPrevented) {
     hideDropLine()
     return
@@ -156,7 +156,8 @@ function onFileDragOver(event: DragEvent) {
   const view = !overText && article ? editorAt(article, event.clientY) : undefined
   if (view) showDropLine(view)
   else hideDropLine()
-  if (event.dataTransfer) event.dataTransfer.dropEffect = article ? 'copy' : 'none'
+  // A read-only embedded block is text too, but takes nothing.
+  if (event.dataTransfer) event.dataTransfer.dropEffect = view ? 'copy' : 'none'
 }
 
 /** End of the note, or inside the blank line when that line is the whole note. */
@@ -172,7 +173,7 @@ function onFileDrop(event: DragEvent) {
   event.preventDefault()
   hideDropLine()
   const target = event.target
-  // The editor's own handleDrop already placed a drop on the text.
+  // The editor's own handleDrop already placed a drop on the text; a read-only embed takes none.
   if (target instanceof Element && target.closest('.vasta-doc')) return
   const files = filesOf(event.dataTransfer)
   const article = noteOf(target)

@@ -130,26 +130,6 @@ const embeds = async () => {
   return (object.content?.body?.content ?? []).filter((node) => node.type === 'objectEmbed').length
 }
 
-const empty = await (
-  await page.request.post(`${base}/api/objects`, {
-    headers: { 'x-requested-with': 'vasta' },
-    data: { typeId: pageType.id, title: 'Empty drop' },
-  })
-).json()
-await page.goto(`${base}/o/${empty.id}`)
-await page.waitForSelector('.vasta-doc')
-const belowEmpty = await dropFile('below')
-if (belowEmpty.inside) throw new Error('empty-note drop hit the editor')
-await until(async () => {
-  const object = await (await page.request.get(`${base}/api/objects/${empty.id}`)).json()
-  const content = object.content?.body?.content ?? []
-  // The picture is the first block. A blank line may follow it, which is where typing continues.
-  const paragraphAt = content.findIndex((node) => node.type === 'paragraph')
-  return content[0]?.type === 'objectEmbed' && paragraphAt !== 0
-}, 'empty note replaced by the file')
-await page.goto(`${base}/o/${created.id}`)
-await page.waitForSelector('.vasta-doc')
-
 console.log('• drop on the text')
 const onText = await dropFile('text')
 if (!onText.inside) throw new Error('text point missed the editor')
@@ -168,13 +148,47 @@ if (gutter.inside) throw new Error(`gutter point hit the editor (${gutter.classN
 if (!gutter.targeted) throw new Error('no drop target while dragging over the gutter')
 await until(async () => (await embeds()) >= 3, 'picture from a drop on the gutter')
 
-console.log('• drop on the sidebar stays on the note')
+// A file dragged from Finder also carries text/uri-list. The sidebar treats a link as something
+// to pin and paints the copy cursor; a file is not that. The insert line must stay hidden.
+console.log('• a file dragged over the sidebar is not a link')
+const sidebarFile = await page.evaluate(async () => {
+  const header = document.querySelector('aside [data-section]')
+  if (!header) throw new Error('no sidebar section')
+  const data = new DataTransfer()
+  data.items.add(new File([new Uint8Array([1])], 'dot.png', { type: 'image/png' }))
+  data.setData('text/uri-list', 'file:///tmp/dot.png')
+  header.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data }))
+  // Vue draws the insert line on its next render, not during dispatch.
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+  return !!header.closest('aside')?.innerHTML.includes('h-0.5')
+})
+if (sidebarFile) throw new Error('a file drag showed the sidebar insert line')
 const here = page.url()
 const sidebar = await dropFile('sidebar')
 if (sidebar.targeted) throw new Error('sidebar showed the note drop target')
 await sleep(600)
 if (page.url() !== here) throw new Error(`sidebar drop left the note: ${page.url()}`)
 if ((await embeds()) !== 3) throw new Error('sidebar drop embedded a file')
+
+// Last, so the check never returns to a note it has already opened.
+console.log('• an empty note becomes the file')
+const empty = await (
+  await page.request.post(`${base}/api/objects`, {
+    headers: { 'x-requested-with': 'vasta' },
+    data: { typeId: pageType.id, title: 'Empty drop' },
+  })
+).json()
+await page.goto(`${base}/o/${empty.id}`)
+await page.waitForSelector('.vasta-doc')
+const belowEmpty = await dropFile('below')
+if (belowEmpty.inside) throw new Error('empty-note drop hit the editor')
+await until(async () => {
+  const object = await (await page.request.get(`${base}/api/objects/${empty.id}`)).json()
+  const content = object.content?.body?.content ?? []
+  // The picture is the first block. A blank line may follow it, which is where typing continues.
+  const paragraphAt = content.findIndex((node) => node.type === 'paragraph')
+  return content[0]?.type === 'objectEmbed' && paragraphAt !== 0
+}, 'empty note replaced by the file')
 
 if (problems.length) console.log(`console problems:\n  ${problems.join('\n  ')}`)
 console.log('OK')

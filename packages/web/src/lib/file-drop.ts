@@ -27,7 +27,10 @@ function refuse(event: DragEvent) {
 }
 
 export function installFileDropListeners() {
-  window.addEventListener('dragover', (event) => (handlers ? handlers.dragover(event) : refuse(event)))
+  const onDrag = (event: DragEvent) => (handlers ? handlers.dragover(event) : refuse(event))
+  // dragenter as well as dragover: WebKit picks the cursor on enter and will not update it later.
+  window.addEventListener('dragenter', onDrag)
+  window.addEventListener('dragover', onDrag)
   window.addEventListener('drop', (event) => (handlers ? handlers.drop(event) : refuse(event)))
   window.addEventListener('dragleave', (event) => handlers?.dragleave(event))
 }
