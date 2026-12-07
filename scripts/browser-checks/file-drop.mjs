@@ -130,6 +130,26 @@ const embeds = async () => {
   return (object.content?.body?.content ?? []).filter((node) => node.type === 'objectEmbed').length
 }
 
+const empty = await (
+  await page.request.post(`${base}/api/objects`, {
+    headers: { 'x-requested-with': 'vasta' },
+    data: { typeId: pageType.id, title: 'Empty drop' },
+  })
+).json()
+await page.goto(`${base}/o/${empty.id}`)
+await page.waitForSelector('.vasta-doc')
+const belowEmpty = await dropFile('below')
+if (belowEmpty.inside) throw new Error('empty-note drop hit the editor')
+await until(async () => {
+  const object = await (await page.request.get(`${base}/api/objects/${empty.id}`)).json()
+  const content = object.content?.body?.content ?? []
+  // The picture is the first block. A blank line may follow it, which is where typing continues.
+  const paragraphAt = content.findIndex((node) => node.type === 'paragraph')
+  return content[0]?.type === 'objectEmbed' && paragraphAt !== 0
+}, 'empty note replaced by the file')
+await page.goto(`${base}/o/${created.id}`)
+await page.waitForSelector('.vasta-doc')
+
 console.log('• drop on the text')
 const onText = await dropFile('text')
 if (!onText.inside) throw new Error('text point missed the editor')

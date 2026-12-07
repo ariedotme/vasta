@@ -159,6 +159,14 @@ function onFileDragOver(event: DragEvent) {
   if (event.dataTransfer) event.dataTransfer.dropEffect = article ? 'copy' : 'none'
 }
 
+/** End of the note, or inside the blank line when that line is the whole note. */
+function dropAt(view: EditorView): number {
+  const doc = view.state.doc
+  const only = doc.childCount === 1 ? doc.firstChild : null
+  if (only?.type.name === 'paragraph' && !only.content.size) return 1
+  return doc.content.size
+}
+
 function onFileDrop(event: DragEvent) {
   if (!fileDrag(event)) return
   event.preventDefault()
@@ -170,7 +178,7 @@ function onFileDrop(event: DragEvent) {
   const article = noteOf(target)
   if (!files.length || !article) return
   const view = editorAt(article, event.clientY)
-  if (view) uploadFiles(view, files, view.state.doc.content.size)
+  if (view) uploadFiles(view, files, dropAt(view))
 }
 
 function onFileDragLeave(event: DragEvent) {
