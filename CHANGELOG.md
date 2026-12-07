@@ -22,6 +22,10 @@ GitHub release page.
 
 ### Fixed
 
+- **A file dropped on a note is embedded.** Dropping a file on the text inserts it there. Dropping
+  it on the rest of the note — the title, the margin, or the space under a short note — inserts it
+  at the end. The file is not opened in the tab, and the desktop app no longer keeps the drop to
+  itself.
 - **Subscribed calendars: times without a zone follow the feed's zone.** A feed that names its
   zone (X-WR-TIMEZONE, as some calendar services write it) and gives times without one had them
   read in your zone instead, so a team's 9:00 practice in another zone showed at 9:00 yours. A

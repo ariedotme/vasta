@@ -950,7 +950,10 @@ fn build_window(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> 
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
         .traffic_light_position(tauri::LogicalPosition::new(18.0, 26.0));
+    // Tauri's drag-drop handler swallows a file from Finder before the page sees it, so a drop on
+    // a note does nothing. Turning it off lets the page handle the drop the same way a browser tab does.
     let window = builder
+        .disable_drag_drop_handler()
         .title("Vasta")
         .inner_size(1200.0, 820.0)
         .min_inner_size(420.0, 480.0)

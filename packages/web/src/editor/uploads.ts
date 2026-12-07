@@ -86,6 +86,110 @@ export function pickImages(editor: Editor) {
 
 const filesOf = (data: DataTransfer | null | undefined) => [...(data?.files ?? [])]
 
+// The editor is only as tall as its text, so a file dropped on the rest of the note never reaches
+// handleDrop, and outside a note the browser opens the file. These listeners stay up for the whole
+// app: on a note the file is embedded, and anywhere else the drop is ignored.
+const editors = new Set<EditorView>()
+let dropLine: HTMLElement | undefined
+
+const fileDrag = (event: DragEvent) => !!event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files')
+
+/** Whiteboards and dashboards already accept their own drags; a file dropped there is ignored. */
+const keepsOwnDrops = (target: EventTarget | null) => target instanceof Element && !!target.closest('.whiteboard, .dashboard')
+
+function noteOf(target: EventTarget | null): HTMLElement | undefined {
+  if (!(target instanceof Element) || keepsOwnDrops(target)) return
+  const article = target.closest('article')
+  if (!(article instanceof HTMLElement)) return
+  for (const view of editors) if (view.editable && article.contains(view.dom)) return article
+}
+
+/** The editable editor in this note closest to the drop. Read-only embeds sit in the same article and must not take the file. */
+function editorAt(article: HTMLElement, y: number): EditorView | undefined {
+  let best: EditorView | undefined
+  let bestDist = Infinity
+  for (const view of editors) {
+    if (!view.editable || !article.contains(view.dom)) continue
+    const dist = Math.abs(view.dom.getBoundingClientRect().bottom - y)
+    if (dist < bestDist) {
+      best = view
+      bestDist = dist
+    }
+  }
+  return best
+}
+
+/** The same bar a block drag uses, drawn at the end of the text, which is where this drop lands. */
+function showDropLine(view: EditorView) {
+  const host = view.dom.parentElement
+  if (!host) return
+  if (!dropLine) {
+    dropLine = document.createElement('div')
+    dropLine.className = 'vasta-drop-line'
+  }
+  if (dropLine.parentElement !== host) host.appendChild(dropLine)
+  const hostRect = host.getBoundingClientRect()
+  const docRect = view.dom.getBoundingClientRect()
+  dropLine.style.top = `${docRect.bottom - hostRect.top - 2}px`
+  dropLine.style.left = `${docRect.left - hostRect.left}px`
+  dropLine.style.width = `${docRect.width}px`
+  dropLine.hidden = false
+}
+
+function hideDropLine() {
+  dropLine?.remove()
+  dropLine = undefined
+}
+
+function onFileDragOver(event: DragEvent) {
+  if (!fileDrag(event)) return
+  event.preventDefault()
+  const target = event.target
+  const overText = target instanceof Element && !!target.closest('.vasta-doc')
+  const article = noteOf(target)
+  const view = !overText && article ? editorAt(article, event.clientY) : undefined
+  if (view) showDropLine(view)
+  else hideDropLine()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = article ? 'copy' : 'none'
+}
+
+function onFileDrop(event: DragEvent) {
+  if (!fileDrag(event)) return
+  event.preventDefault()
+  hideDropLine()
+  const target = event.target
+  // The editor's own handleDrop already placed a drop on the text.
+  if (target instanceof Element && target.closest('.vasta-doc')) return
+  const files = filesOf(event.dataTransfer)
+  const article = noteOf(target)
+  if (!files.length || !article) return
+  const view = editorAt(article, event.clientY)
+  if (view) uploadFiles(view, files, view.state.doc.content.size)
+}
+
+function onFileDragLeave(event: DragEvent) {
+  if (!dropLine) return
+  const next = event.relatedTarget
+  const article = dropLine.parentElement?.closest('article')
+  if (article && next instanceof Node && article.contains(next)) return
+  hideDropLine()
+}
+
+function watchEditor(view: EditorView) {
+  editors.add(view)
+}
+
+function unwatchEditor(view: EditorView) {
+  editors.delete(view)
+  if (dropLine?.parentElement === view.dom.parentElement) hideDropLine()
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('dragover', onFileDragOver)
+  window.addEventListener('drop', onFileDrop)
+  window.addEventListener('dragleave', onFileDragLeave)
+}
+
 export const Uploads = Extension.create({
   name: 'vastaUploads',
   addProseMirrorPlugins() {
@@ -121,6 +225,10 @@ export const Uploads = Extension.create({
             uploadFiles(view, files, found?.pos ?? view.state.selection.from)
             return true
           },
+        },
+        view(editorView) {
+          watchEditor(editorView)
+          return { destroy: () => unwatchEditor(editorView) }
         },
       }),
     ]
