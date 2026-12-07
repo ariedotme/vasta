@@ -931,6 +931,11 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// A drop the page does not catch would load the file in this window, and the window has no back button.
+fn allow_main_navigation(url: &Url) -> bool {
+    url.scheme() != "file"
+}
+
 fn build_window(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> {
     let handle = app.clone();
     let loads = app.clone();
@@ -954,6 +959,7 @@ fn build_window(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> 
     // a note does nothing. Turning it off lets the page handle the drop the same way a browser tab does.
     let window = builder
         .disable_drag_drop_handler()
+        .on_navigation(|url| allow_main_navigation(url))
         .title("Vasta")
         .inner_size(1200.0, 820.0)
         .min_inner_size(420.0, 480.0)
@@ -1113,8 +1119,15 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::with_query_and_fragment;
+    use super::{allow_main_navigation, with_query_and_fragment};
     use tauri::Url;
+
+    #[test]
+    fn a_dropped_file_does_not_navigate() {
+        assert!(!allow_main_navigation(&Url::parse("file:///tmp/note.png").unwrap()));
+        assert!(allow_main_navigation(&Url::parse("https://notas.example.org/o/abc").unwrap()));
+        assert!(allow_main_navigation(&Url::parse("vasta://o/abc").unwrap()));
+    }
 
     #[test]
     fn deep_links_keep_the_block() {
