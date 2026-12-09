@@ -144,6 +144,7 @@ try {
   await price.fill('5')
   await price.press('Tab')
   await until(async () => (await totalRow.textContent())?.includes('20'), 'Total 20 after the price changes')
+  await until(async () => (await get(`/api/objects/${coffee.id}`)).props.price?.value === 5, 'the new price saved')
 
   step('a formula reads the other side of a relation, and follows changes to it')
   await page.goto(`${base}/t/${person.id}`)
@@ -151,7 +152,9 @@ try {
   await post('/api/objects', { typeId: order.id, title: 'Cake', props: { price: { kind: 'number', value: 4 }, qty: { kind: 'number', value: 1 }, buyer: { kind: 'relation', value: [ana.id] } } })
   await until(async () => (await column('spent'))?.join() === `Ana ${tag}=2 orders, 24`, 'a new order counted')
   await page.click('button[title="Type settings"]')
-  await until(() => page.locator('textarea').first().inputValue().then((v) => v === 'count({Purchases}) + " orders, " + sum({Purchases.Total})'), 'shown with the reverse name')
+  // The formula's settings open from its Options button (the first textarea is the type's description).
+  await page.locator('div.flex.items-center.gap-2', { has: page.locator('span', { hasText: /^Formula$/ }) }).locator('button[title="Options"]').click()
+  await until(() => page.locator('textarea[placeholder="{Price} * {Quantity}"]').inputValue().then((v) => v === 'count({Purchases}) + " orders, " + sum({Purchases.Total})'), 'shown with the reverse name')
   await page.keyboard.press('Escape')
 } finally {
   for (const type of [order, person]) await page.request.delete(`${base}/api/types/${type.id}`, { headers })
