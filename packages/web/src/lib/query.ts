@@ -8,7 +8,7 @@ import { startOfWeek } from './calendar.ts'
 import { optionLabel, propName, t, typeName, typePluralName } from './i18n.ts'
 import { meId, personName, sharedSpace } from './people.ts'
 import { current as currentSprint } from './sprints.ts'
-import { primeFromObject, summaryOf, typesById, workspace } from './state.ts'
+import { primeFromObject, referrersOf, summaryOf, typesById, workspace } from './state.ts'
 import type { MessageKey } from '../locales/en.ts'
 
 export interface FieldOption {
@@ -108,6 +108,7 @@ export function queryContext(parent?: ObjectSummary): QueryContext {
     today: dayKey(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     related: summaryOf,
+    referrers: referrersOf,
     personName,
     ...(me ? { me } : {}),
     ...(currentSprint.value ? { currentSprint: currentSprint.value.id } : {}),

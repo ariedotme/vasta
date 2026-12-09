@@ -273,10 +273,19 @@ it, for the server (queries, agents) and the app (tables, cards, the object page
 
 - Fields go in braces. The stored expression has ids (`{price} * {qty}`), so renaming a property
   keeps it working; Type settings shows and takes names (`{Price} * {Quantity}`,
-  `formulaToNames`/`formulaFromNames`). Built-in fields: Title, Created, Last edited, Date, Tags.
-  `{Author.Country}` reads a field of the objects a relation points to (one level, trashed ones
-  skipped); `{Tasks}` alone is their titles. A formula can read other formulas; one that reads
-  itself is an error.
+  `formulaToNames`/`formulaFromNames`). Built-in fields: Title, Created, Last edited, Date, Tags,
+  and Done (true when the status, `statusProperty`, is an option in the done category; empty on a
+  type without one). `{Author.Country}` reads a field of the objects a relation points to (one
+  level, trashed ones skipped); `{Tasks}` alone is their titles. A formula can read other formulas;
+  one that reads itself is an error.
+- The other side of a relation reads the same way, by the name it shows on the objects it points
+  to: its `reverseName`, else the pointing type's plural name (`reverseFields`; two with the same
+  name get the relation's name after it, "Tasks (Project)"). On a project, `{Tasks}` is the tasks
+  whose Project points to it and `{Tasks.Done}` whether each is done, so progress reads
+  `countif({Tasks.Done}, true) / count({Tasks})`. Stored as `{~project}`, a tilde before the
+  relation's id. Only relations that name the type among their targets count (a relation to any
+  type would add a field to every type). The objects come from the links index
+  (`Store.referrers`), the same on the server and in the app's replica.
 - Values: numbers, text, true/false, dates, lists (a multiple relation or select, tags, a relation
   path) and errors. A select reads as its label. A field without a value leaves arithmetic empty,
   like a spreadsheet waiting for input; a list used as one value needs a function (`sum`, `join`…)
@@ -287,7 +296,9 @@ it, for the server (queries, agents) and the app (tables, cards, the object page
   contains, today, year…), shown in Type settings.
 - Queries filter, sort and show formulas like other fields. The filter operators come from the kind
   of value read from the expression (`formulaKind`; a list compares as text). `querySpace` loads
-  the related objects (and tags) that the formulas in a filter or sort read (`queryRelations`).
+  the related objects (and tags) that the formulas in a filter or sort read (`queryRelations`), and
+  the objects pointing at each candidate for the other side of a relation. The app keeps those in
+  a cache (`referrersOf`), asked for again when objects change.
 - Captures and agents can't set a formula; `get_object` shows its value and `list_types` its
   expression with names.
 

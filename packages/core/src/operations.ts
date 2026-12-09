@@ -7,6 +7,7 @@ import { docReferences } from './doc.ts'
 import type { CaptureInfo, DocNode, Icon, Id, IsoDateTime, ObjectRecord, ObjectSummary, ObjectType, Person, QueryDef } from './model.ts'
 import { addHabitFoodProperty } from './nutrition.ts'
 import { queryRelations, relatedIds, runQuery, timeBounds } from './query.ts'
+import { REVERSE_PREFIX } from './formula.ts'
 import type { Store } from './store.ts'
 import { applyFields, canonicalJson, hlcAt, recordFields, stampChanges } from './sync.ts'
 import { currentSprint } from './sprints.ts'
@@ -234,6 +235,21 @@ export function querySpace(
     const ids = relatedIds(candidates, relations)
     for (let i = 0; i < ids.length; i += 500) for (const o of store.getObjectSummaries(ids.slice(i, i + 500))) if (o.spaceId === spaceId) related.set(o.id, o)
   }
+  // Formulas that read the other side of a relation (`{Tasks}` on a project) read the objects
+  // pointing at each candidate, from the links index.
+  const pointing = new Map<string, ObjectSummary[]>()
+  const reverse = [...relations].filter((r) => r.startsWith(REVERSE_PREFIX)).map((r) => r.slice(REVERSE_PREFIX.length))
+  if (reverse.length) {
+    for (let i = 0; i < candidates.length; i += 500) {
+      for (const { toId, via, object } of store.referrers(candidates.slice(i, i + 500).map((o) => o.id), reverse)) {
+        if (object.spaceId !== spaceId) continue
+        const key = `${toId} ${via}`
+        const list = pointing.get(key)
+        if (list) list.push(object)
+        else pointing.set(key, [object])
+      }
+    }
+  }
   // Nested tags: a filter on #recipe takes what is tagged with its sub-tags too.
   const tagParents = new Map(store.listObjects(builtinTypeId(spaceId, 'tag')).flatMap((t) => (t.parentId ? [[t.id, t.parentId] as const] : [])))
   const names = new Map((input.people ?? []).map((p) => [p.id, p.name]))
@@ -243,6 +259,7 @@ export function querySpace(
     today,
     timeZone,
     related: (id) => related.get(id),
+    referrers: (id, relation) => pointing.get(`${id} ${relation}`) ?? [],
     tagParent: (id) => tagParents.get(id),
     personName: (id) => names.get(id),
     ...(input.me ? { me: input.me } : {}),

@@ -21,6 +21,7 @@ import type {
   ObjectRecord,
   ObjectSummary,
   ObjectType,
+  Referrer,
   Space,
 } from './model.ts'
 import { ADDED_COLUMNS, ADDED_INDEXES_SQL, SCHEMA_SQL, SCHEMA_VERSION } from './schema.ts'
@@ -160,6 +161,8 @@ function rowToCalendarSource(row: Row): CalendarSource {
 const SUMMARY_COLUMNS = `o.id, o.space_id, o.type_id, o.title, o.description, o.icon, o.cover_url, o.color, o.parent_id, o.aliases, o.tag_ids,
   o.collection_ids, o.props, o.date_start, o.date_end, o.date_res, o.date_rrule, o.date_tz, o.date_exceptions, o.query, o.media, o.template, o.created_at, o.updated_at, o.deleted_at, o.created_by, o.updated_by, o.created_via, o.updated_via,
   substr(f.body, 1, 280) AS preview`
+/** SUMMARY_COLUMNS without the preview, for what reads fields only (formulas): no full-text table to join. */
+const FIELD_COLUMNS = SUMMARY_COLUMNS.replace('substr(f.body, 1, 280) AS preview', "'' AS preview")
 const SUMMARY_FROM = 'objects o LEFT JOIN search_rows r ON r.object_id = o.id LEFT JOIN objects_fts f ON f.rowid = r.id'
 
 /** A synced row as pull returns it: the record, the clock of its fields and its last revision. */
@@ -1041,6 +1044,23 @@ export class Store {
       )
       .all(id) as Row[]
     return rows.map((row) => ({ object: rowToSummary(row), kind: row.link_kind as Backlink['kind'], via: row.link_via as string }))
+  }
+
+  /**
+   * Live objects whose relation properties `relations` point to these ids, read from the links
+   * index: the other side of relations, for formulas (`{Tasks}` on a project). Without previews.
+   */
+  referrers(ids: Id[], relations: Id[]): Referrer[] {
+    if (!ids.length || !relations.length) return []
+    const rows = this.db
+      .prepare(
+        `SELECT ${FIELD_COLUMNS}, l.to_id AS link_to, l.via AS link_via
+           FROM links l JOIN objects o ON o.id = l.from_id
+          WHERE l.to_id IN (SELECT value FROM json_each(?)) AND l.kind = 'relation' AND l.via IN (SELECT value FROM json_each(?))
+            AND o.deleted_at IS NULL AND o.template IS NULL`
+      )
+      .all(JSON.stringify(ids), JSON.stringify(relations)) as Row[]
+    return rows.map((row) => ({ toId: row.link_to as Id, via: row.link_via as Id, object: rowToSummary(row) }))
   }
 
   /** Title matches first (prefix, then substring), then full-text matches in the body. */
