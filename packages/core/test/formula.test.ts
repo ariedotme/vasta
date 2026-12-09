@@ -221,3 +221,80 @@ describe('formulas in queries', () => {
     expect(runQuery(orders, { filter: empty }, ctx()).map((o) => o.title)).toEqual(['Nothing'])
   })
 })
+
+describe('the other side of a relation', () => {
+  const statuses = [{ id: 'todo', label: 'To do', status: 'todo' as const }, { id: 'done', label: 'Done', status: 'done' as const }]
+  const project = type('project', 'Project', [formula('progress', 'Progress', 'countif({~project.done}, true) / count({~project})')])
+  const job = type('job', 'Job', [
+    { id: 'project', kind: 'relation', name: 'Project', targetTypeIds: ['project'], multiple: false },
+    { id: 'reviewOf', kind: 'relation', name: 'Review of', targetTypeIds: ['project'], multiple: false, reverseName: 'Reviews' },
+    { id: 'hours', kind: 'number', name: 'Hours' },
+    { id: 'status', kind: 'select', name: 'Status', multiple: false, options: statuses },
+    { id: 'notes', kind: 'rich-text', name: 'Notes' },
+  ])
+  const all = [project, job]
+  const jobs = new Map<string, ObjectSummary>([
+    ['j1', obj('j1', 'job', { title: 'Plan', props: { project: { kind: 'relation', value: ['p'] }, hours: { kind: 'number', value: 2 }, status: { kind: 'select', value: ['done'] } } })],
+    ['j2', obj('j2', 'job', { title: 'Build', props: { project: { kind: 'relation', value: ['p'] }, hours: { kind: 'number', value: 5 }, status: { kind: 'select', value: ['todo'] } } })],
+    ['j3', obj('j3', 'job', { title: 'Ship', props: { project: { kind: 'relation', value: ['p'] }, status: { kind: 'select', value: ['done'] } } })],
+    ['j4', obj('j4', 'job', { title: 'Old', props: { project: { kind: 'relation', value: ['p'] }, status: { kind: 'select', value: ['todo'] } }, deletedAt: at })],
+  ])
+  const p = obj('p', 'project', { title: 'Launch' })
+  const context: QueryContext = {
+    types: new Map(all.map((t) => [t.id, t])),
+    today: '2026-10-03',
+    timeZone: 'UTC',
+    referrers: (id, relation) => [...jobs.values()].filter((j) => j.props[relation]?.kind === 'relation' && (j.props[relation]!.value as string[]).includes(id)),
+  }
+  const on = (expression: string, object = p) => {
+    const result = evaluateFormula(object, formula('f', 'F', expression), context)
+    return result.kind === 'error' ? `error: ${result.message}` : formulaText(result)
+  }
+
+  it('reads the objects pointing here, their fields and whether they are done, skipping trashed ones', () => {
+    expect(on('{~project}')).toBe('Plan, Build, Ship')
+    expect(on('count({~project})')).toBe('3')
+    expect(on('sum({~project.hours})')).toBe('7')
+    expect(on('{~project.done}')).toBe('true, false, true')
+    expect(on('countif({~project.done}, true)')).toBe('2')
+    expect(on('round(countif({~project.done}, true) / count({~project}) * 100)')).toBe('67')
+    expect(on('countif({~project.status}, "Done")')).toBe('2')
+    expect(on('count({~reviewOf})')).toBe('0')
+    expect(on('{progress}')).not.toMatch(/error/)
+  })
+
+  it('reads Done on an object with a status, and nothing on one without', () => {
+    expect(on('{done}', jobs.get('j1')!)).toBe('true')
+    expect(on('{done}', jobs.get('j2')!)).toBe('false')
+    expect(on('empty({done})')).toBe('true')
+  })
+
+  it('names the other side by its reverse name, else the pointing type\'s plural name', () => {
+    expect(formulaFromNames('countif({Jobs.Done}, true) / count({Jobs}) + count({Reviews})', project, all)).toBe('countif({~project.done}, true) / count({~project}) + count({~reviewOf})')
+    expect(formulaToNames('sum({~project.hours}) + count({~reviewOf})', project, all)).toBe('sum({Jobs.Hours}) + count({Reviews})')
+    const twice = type('job', 'Job', [...job.properties, { id: 'client', kind: 'relation', name: 'Client', targetTypeIds: ['project'], multiple: false }])
+    expect(formulaToNames('{~project} + {~client}', project, [project, twice])).toBe('{Jobs (Project)} + {Jobs (Client)}')
+    expect(formulaFromNames('{Jobs (Client)}', project, [project, twice])).toBe('{~client}')
+  })
+
+  it('checks, types and lists what the other side reads', () => {
+    expect(checkFormula('{~project.hours}', project, all)).toBeUndefined()
+    expect(checkFormula('{~project.notes}', project, all)).toMatch(/Text blocks/)
+    expect(checkFormula('{~hours}', project, all)).toMatch(/no field/)
+    expect(checkFormula('{~project}', job, all)).toMatch(/no field/)
+    const kindOn = (expression: string) => {
+      const def = formula('k', 'K', expression)
+      return formulaKind(def, [type('project', 'Project', [def]), job])
+    }
+    expect(kindOn('{~project.hours}')).toBe('list')
+    expect(kindOn('countif({~project.done}, true)')).toBe('number')
+    expect([...formulaReferences(project.properties[0] as FormulaPropertyDef, all)]).toEqual(['~project'])
+    expect(formulaUses('count({~project})', 'project')).toBe(true)
+  })
+
+  it('counts values equal to one', () => {
+    expect(value('countif({tasks.estimate}, 3)')).toBe('1')
+    expect(value('countif({tasks}, "Review")')).toBe('1')
+    expect(value('countif({tasks.estimate}, 9)')).toBe('0')
+  })
+})

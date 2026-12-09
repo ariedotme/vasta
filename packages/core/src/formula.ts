@@ -4,7 +4,13 @@
 // An expression refers to fields in braces. It is stored with field ids (`{price} * {qty}`), so
 // renaming a property does not break it, and shown with names (`{Price} * {Quantity}`) where
 // people edit it. `{Author.Country}` reads a field of the objects a relation points to.
-import type { DateValue, FormulaPropertyDef, Id, ObjectSummary, ObjectType, PropertyDef } from './model.ts'
+//
+// The other side of a relation reads the same way, by the name it goes by on the objects it points
+// to (its reverseName, else the pointing type's plural name): `{Tasks}` and `{Tasks.Estimate}` on a
+// project whose tasks point to it through their Project relation. Stored as `{~project}` and
+// `{~project.estimate}`: a tilde before the relation property's id.
+import type { DateValue, FormulaPropertyDef, Id, ObjectSummary, ObjectType, PropertyDef, RelationPropertyDef } from './model.ts'
+import { statusProperty } from './metrics.ts'
 import type { QueryContext } from './query.ts'
 import { addDays, dayIn, daysBetween } from './time.ts'
 
@@ -24,7 +30,7 @@ export type FormulaKind = 'number' | 'text' | 'checkbox' | 'date' | 'list'
 /** An object a formula runs on: summaries and full records both do. */
 export type FormulaSubject = Omit<ObjectSummary, 'preview'>
 
-export type FormulaContext = Pick<QueryContext, 'types' | 'related' | 'today' | 'timeZone' | 'personName'> & {
+export type FormulaContext = Pick<QueryContext, 'types' | 'related' | 'referrers' | 'today' | 'timeZone' | 'personName'> & {
   /** Set where a template is applied (templates.ts): its variables and the functions ask, has and prop. */
   template?: TemplateScope
 }
@@ -53,7 +59,12 @@ export const FORMULA_BUILTIN_FIELDS: Record<string, string> = {
   updatedBy: 'Last edited by',
   date: 'Date',
   tags: 'Tags',
+  /** Whether the object's status (metrics.ts statusProperty) is in the done category; empty without one. */
+  done: 'Done',
 }
+
+/** How a field id marks the other side of a relation: `~` and the relation property's id. */
+export const REVERSE_PREFIX = '~'
 
 // ---------------------------------------------------------------------------
 // Syntax
@@ -284,9 +295,55 @@ type Resolved =
   | { kind: 'builtin'; field: string }
   | { kind: 'property'; def: PropertyDef }
   | { kind: 'path'; relation: PropertyDef; inner: Resolved; targets: ObjectType[] }
+  /** The objects whose relation points to this one, or a field of theirs (`inner`). */
+  | { kind: 'reverse'; reverse: ReverseField; inner?: Resolved }
+
+/** The other side of a relation, as objects of the type it points to see it. */
+export interface ReverseField {
+  relation: RelationPropertyDef
+  /** The type the relation belongs to (the objects that point). */
+  source: ObjectType
+  /** What formulas call it: the relation's reverseName, else the source type's plural name. */
+  name: string
+}
+
+/**
+ * Relations of any type that name `type` among their targets, as fields of `type`. A relation open
+ * to every type is not one: it would add a field to every type. Two with the same name are told
+ * apart by the relation's name: "Tasks (Project)".
+ */
+export function reverseFields(type: ObjectType | undefined, types: Iterable<ObjectType>): ReverseField[] {
+  if (!type) return []
+  const fields: ReverseField[] = []
+  for (const source of types) {
+    if (source.deletedAt) continue
+    for (const def of source.properties) {
+      if (def.kind === 'relation' && def.targetTypeIds.includes(type.id)) fields.push({ relation: def, source, name: def.reverseName?.trim() || source.pluralName })
+    }
+  }
+  const seen = new Map<string, number>()
+  for (const field of fields) seen.set(fold(field.name), (seen.get(fold(field.name)) ?? 0) + 1)
+  return fields.map((field) => ((seen.get(fold(field.name)) ?? 0) > 1 ? { ...field, name: `${field.name} (${field.relation.name})` } : field))
+}
+
+/** A field of the objects of `source` (one level: not a path or another relation's other side). */
+function resolveInner(field: string, source: ObjectType[]): Resolved | undefined {
+  if (field in FORMULA_BUILTIN_FIELDS) return { kind: 'builtin', field }
+  const def = propertyIn(source, field)
+  return def ? { kind: 'property', def } : undefined
+}
 
 function resolveId(field: string, type: ObjectType | undefined, types: Iterable<ObjectType>): Resolved | undefined {
   if (field in FORMULA_BUILTIN_FIELDS) return { kind: 'builtin', field }
+  if (field.startsWith(REVERSE_PREFIX)) {
+    const dot = field.indexOf('.')
+    const relationId = field.slice(REVERSE_PREFIX.length, dot > 0 ? dot : undefined)
+    const reverse = reverseFields(type, types).find((r) => r.relation.id === relationId)
+    if (!reverse) return undefined
+    if (dot < 0) return { kind: 'reverse', reverse }
+    const inner = resolveInner(field.slice(dot + 1), [reverse.source])
+    return inner ? { kind: 'reverse', reverse, inner } : undefined
+  }
   const def = type?.properties.find((p) => p.id === field) ?? (type ? undefined : propertyIn(types, field))
   if (def) return { kind: 'property', def }
   const dot = field.indexOf('.')
@@ -294,11 +351,7 @@ function resolveId(field: string, type: ObjectType | undefined, types: Iterable<
   const relation = type?.properties.find((p) => p.id === field.slice(0, dot))
   if (relation?.kind !== 'relation') return undefined
   const targets = targetsOf(relation, types)
-  const rest = field.slice(dot + 1)
-  const inner: Resolved | undefined = rest in FORMULA_BUILTIN_FIELDS ? { kind: 'builtin', field: rest } : (() => {
-    const def = propertyIn(targets, rest)
-    return def ? { kind: 'property', def } : undefined
-  })()
+  const inner = resolveInner(field.slice(dot + 1), targets)
   return inner ? { kind: 'path', relation, inner, targets } : undefined
 }
 
@@ -347,12 +400,23 @@ export function formulaFromNames(text: string, type: ObjectType, types: Iterable
   return mapFields(text, (name) => {
     const own = nameToId(name, [type])
     if (own) return own
-    // A relation's field: the relation's name, a dot, then a field of the objects it points to.
+    const reverse = reverseFields(type, all)
+    const other = reverse.find((r) => fold(r.name) === fold(name))
+    if (other) return `${REVERSE_PREFIX}${other.relation.id}`
+    // A relation's field: the relation's name, a dot, then a field of the objects it points to
+    // (or of the objects pointing here, for the other side of one).
     for (let dot = name.indexOf('.'); dot > 0; dot = name.indexOf('.', dot + 1)) {
-      const relation = type.properties.find((p) => p.kind === 'relation' && fold(p.name) === fold(name.slice(0, dot)))
-      if (!relation) continue
-      const inner = nameToId(name.slice(dot + 1), targetsOf(relation, all))
-      if (inner) return `${relation.id}.${inner}`
+      const head = fold(name.slice(0, dot))
+      const relation = type.properties.find((p) => p.kind === 'relation' && fold(p.name) === head)
+      if (relation) {
+        const inner = nameToId(name.slice(dot + 1), targetsOf(relation, all))
+        if (inner) return `${relation.id}.${inner}`
+      }
+      const back = reverse.find((r) => fold(r.name) === head)
+      if (back) {
+        const inner = nameToId(name.slice(dot + 1), [back.source])
+        if (inner) return `${REVERSE_PREFIX}${back.relation.id}.${inner}`
+      }
     }
     return name
   })
@@ -366,7 +430,11 @@ export function formulaToNames(expression: string, type: ObjectType, types: Iter
       ? FORMULA_BUILTIN_FIELDS[resolved.field]!
       : resolved.kind === 'property'
         ? resolved.def.name
-        : `${resolved.relation.name}.${nameOf(resolved.inner)}`
+        : resolved.kind === 'reverse'
+          ? resolved.inner
+            ? `${resolved.reverse.name}.${nameOf(resolved.inner)}`
+            : resolved.reverse.name
+          : `${resolved.relation.name}.${nameOf(resolved.inner)}`
   return mapFields(expression, (field) => {
     const resolved = resolveId(field, type, all)
     return resolved ? nameOf(resolved) : field
@@ -386,8 +454,9 @@ export function checkFormula(expression: string, type: ObjectType, types: Iterab
   walk(tree, (node) => {
     if (problem || node.kind !== 'field') return
     const resolved = resolveId(node.field, type, all)
+    const leaf = resolved?.kind === 'path' || resolved?.kind === 'reverse' ? resolved.inner : resolved
     if (!resolved) problem = `There is no field “${node.field}”`
-    else if (resolved.kind === 'property' && resolved.def.kind === 'rich-text') problem = `Text blocks like “${resolved.def.name}” can't be used in formulas`
+    else if (leaf?.kind === 'property' && leaf.def.kind === 'rich-text') problem = `Text blocks like “${leaf.def.name}” can't be used in formulas`
   })
   return problem
 }
@@ -452,8 +521,28 @@ function readResolved(object: FormulaSubject, resolved: Resolved, scope: Scope):
         return object.date ? { kind: 'date', value: object.date } : EMPTY
       case 'tags':
         return { kind: 'list', value: object.tagIds.flatMap((id) => titleOf(id, scope) ?? []) }
+      case 'done': {
+        const status = statusProperty(scope.context.types.get(object.typeId))
+        if (!status) return EMPTY
+        const value = object.props[status.id]
+        const ids = value?.kind === 'select' ? value.value : []
+        return { kind: 'checkbox', value: ids.some((id) => status.options.find((o) => o.id === id)?.status === 'done') }
+      }
     }
     return EMPTY
+  }
+  if (resolved.kind === 'reverse') {
+    const { relation, source } = resolved.reverse
+    const pointing = (scope.context.referrers?.(object.id, relation.id) ?? []).filter((o) => !o.deletedAt && o.typeId === source.id)
+    const inner = resolved.inner
+    if (!inner) return { kind: 'list', value: pointing.map((o) => text(o.title)) }
+    return {
+      kind: 'list',
+      value: pointing.flatMap((o) => {
+        const read = readResolved(o, inner, scope)
+        return read.kind === 'list' ? read.value : [read]
+      }),
+    }
   }
   if (resolved.kind === 'path') {
     const value = object.props[resolved.relation.id]
@@ -866,6 +955,17 @@ const FUNCTIONS: Record<string, FormulaFunction> = {
     result: 'number',
     run: (args) => number(flatten(args).length),
   },
+  countif: {
+    min: 2,
+    max: 2,
+    usage: 'countif(values, value)',
+    description: 'How many of the values equal one, e.g. countif({Tasks.Done}, true)',
+    result: 'number',
+    run: ([values, value], context) => {
+      const wanted = single(value!, 'countif()')
+      return number(flatten([values!]).filter((v) => equal(v, wanted, context)).length)
+    },
+  },
   concat: {
     min: 1,
     max: Infinity,
@@ -1016,7 +1116,8 @@ function kindOfDef(def: FormulaPropertyDef, type: ObjectType | undefined, types:
 }
 
 function kindOfResolved(resolved: Resolved, types: ObjectType[], visiting: Set<Id>): FormulaKind | undefined {
-  if (resolved.kind === 'builtin') return ['title', 'createdBy', 'updatedBy'].includes(resolved.field) ? 'text' : resolved.field === 'tags' ? 'list' : 'date'
+  if (resolved.kind === 'builtin') return ['title', 'createdBy', 'updatedBy'].includes(resolved.field) ? 'text' : resolved.field === 'tags' ? 'list' : resolved.field === 'done' ? 'checkbox' : 'date'
+  if (resolved.kind === 'reverse') return 'list'
   if (resolved.kind === 'path') {
     const inner = kindOfResolved(resolved.inner, types, visiting)
     return resolved.relation.kind === 'relation' && !resolved.relation.multiple ? inner : 'list'
@@ -1086,12 +1187,14 @@ function itemKindOf(node: FormulaNode, type: ObjectType | undefined, types: Obje
   if (kind !== 'list' || node.kind !== 'field') return kind
   const resolved = resolveId(node.field, type, types)
   if (resolved?.kind === 'path') return kindOfResolved(resolved.inner, types, visiting)
+  if (resolved?.kind === 'reverse' && resolved.inner) return kindOfResolved(resolved.inner, types, visiting)
   return 'text'
 }
 
 /**
- * What a formula reads through other objects: relation property ids (`{Author}`, `{Tasks.Estimate}`)
- * and "tags", followed through the other formulas it reads. Callers load those objects first.
+ * What a formula reads through other objects: relation property ids (`{Author}`, `{Tasks.Estimate}`),
+ * "tags", and the other side of relations (`~` and the relation's id), followed through the other
+ * formulas it reads. Callers load those objects first.
  */
 export function formulaReferences(def: FormulaPropertyDef, types: Iterable<ObjectType>, into = new Set<string>()): Set<string> {
   const all = [...types]
@@ -1109,6 +1212,7 @@ export function formulaReferences(def: FormulaPropertyDef, types: Iterable<Objec
       if (node.kind !== 'field') return
       const resolved = resolveId(node.field, type, all)
       if (resolved?.kind === 'path') into.add(resolved.relation.id)
+      else if (resolved?.kind === 'reverse') into.add(`${REVERSE_PREFIX}${resolved.reverse.relation.id}`)
       else if (resolved?.kind === 'builtin' && resolved.field === 'tags') into.add('tags')
       else if (resolved?.kind === 'property' && resolved.def.kind === 'relation') into.add(resolved.def.id)
       else if (resolved?.kind === 'property' && resolved.def.kind === 'formula') visit(resolved.def, seen)
@@ -1118,11 +1222,12 @@ export function formulaReferences(def: FormulaPropertyDef, types: Iterable<Objec
   return into
 }
 
-/** Whether a stored expression reads a field (used before deleting a property). */
+/** Whether a stored expression reads a field, or the other side of a relation (used before deleting a property). */
 export function formulaUses(expression: string, field: string): boolean {
   let found = false
   mapFields(expression, (f) => {
-    if (f === field || f.startsWith(`${field}.`)) found = true
+    const own = f.startsWith(REVERSE_PREFIX) ? f.slice(REVERSE_PREFIX.length) : f
+    if (own === field || own.startsWith(`${field}.`)) found = true
     return f
   })
   return found
