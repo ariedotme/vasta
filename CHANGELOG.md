@@ -25,8 +25,7 @@ GitHub release page.
 - **A file dropped on a note is embedded.** Dropping a file on the text inserts it there. Dropping
   it on the rest of the note — the title, the margin, or the space under a short note — inserts it
   at the end. A note that is only an empty line becomes the file. The file is not opened in the tab,
-  and the desktop app no longer keeps the drop to itself. It also refuses to open a dropped file
-  in its window when the page does not take it.
+  and the desktop app no longer keeps the drop to itself.
   ([#105](https://github.com/ariedotme/vasta/pull/105), @Axl-D)
 - **Subscribed calendars: times without a zone follow the feed's zone.** A feed that names its
   zone (X-WR-TIMEZONE, as some calendar services write it) and gives times without one had them
