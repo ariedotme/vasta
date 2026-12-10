@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import './lib/icons.ts'
 import { installI18n } from './lib/i18n.ts'
+import { installFileDropListeners } from './lib/file-drop.ts'
 import { installLongPress } from './lib/long-press.ts'
 import { installTheme } from './lib/theme.ts'
 import { router, warmRoutes } from './router.ts'
@@ -9,6 +10,7 @@ import { watchForUpdates } from './lib/version.ts'
 import './style.css'
 
 installTheme()
+installFileDropListeners()
 void installI18n()
 
 // Installed on the home screen it should feel like an app: no pinch or double-tap zoom. iOS ignores
