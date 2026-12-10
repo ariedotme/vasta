@@ -113,13 +113,25 @@ async function dropFile(point) {
       const hit = document.elementFromPoint(at.x, at.y)
       if (!hit) throw new Error(`no element at ${point} ${JSON.stringify(at)} docBottom=${doc.bottom} articleBottom=${article.bottom}`)
       let targeted = false
+      let barRect = null
       for (const type of ['dragenter', 'dragover', 'drop']) {
         hit.dispatchEvent(
           new DragEvent(type, { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, dataTransfer: data }),
         )
-        if (type === 'dragover') targeted = !!document.querySelector('.vasta-drop-line:not([hidden])')
+        if (type === 'dragover') {
+          // Read the bar now: the drop that follows removes it.
+          const bar = document.querySelector('.vasta-drop-line:not([hidden])')
+          targeted = !!bar
+          barRect = bar?.getBoundingClientRect() ?? null
+        }
       }
-      return { inside: !!hit.closest('.vasta-doc'), className: String(hit.className).slice(0, 80), targeted }
+      // The bar must line up with the text, not with the gutter box's parent (40px to the left).
+      return {
+        inside: !!hit.closest('.vasta-doc'),
+        className: String(hit.className).slice(0, 80),
+        targeted,
+        bar: barRect && { left: Math.round(barRect.left), width: Math.round(barRect.width), textLeft: Math.round(doc.left), textWidth: Math.round(doc.width) },
+      }
     },
     { png, point },
   )
@@ -140,6 +152,9 @@ console.log('• drop below the text')
 const below = await dropFile('below')
 if (below.inside) throw new Error(`below point hit the editor (${below.className})`)
 if (!below.targeted) throw new Error('no drop target while dragging over the page')
+// The bar sits where the file lands: on the text's left edge, not 40px left of it.
+if (!below.bar || Math.abs(below.bar.left - below.bar.textLeft) > 2 || Math.abs(below.bar.width - below.bar.textWidth) > 2)
+  throw new Error(`the drop bar does not line up with the text: ${JSON.stringify(below.bar)}`)
 await until(async () => (await embeds()) >= 2, 'picture from a drop below the text')
 
 console.log('• drop on the gutter')

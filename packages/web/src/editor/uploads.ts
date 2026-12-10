@@ -120,9 +120,17 @@ function editorAt(article: HTMLElement, y: number): EditorView | undefined {
   return best
 }
 
+/**
+ * The box the bar is placed in. The block drag's bar uses the same host: the gutter box around the
+ * editor, not its parent, which is static and sits 40px to the left of the text.
+ */
+function dropLineHost(view: EditorView): HTMLElement | null {
+  return (view.dom.closest('[data-block-gutter]') as HTMLElement | null) ?? view.dom.parentElement
+}
+
 /** The same bar a block drag uses, drawn at the end of the text, which is where this drop lands. */
 function showDropLine(view: EditorView) {
-  const host = view.dom.parentElement
+  const host = dropLineHost(view)
   if (!host) return
   if (!dropLine) {
     dropLine = document.createElement('div')
@@ -196,7 +204,7 @@ function watchEditor(view: EditorView) {
 
 function unwatchEditor(view: EditorView) {
   editors.delete(view)
-  if (dropLine?.parentElement === view.dom.parentElement) hideDropLine()
+  if (dropLine && dropLine.parentElement === dropLineHost(view)) hideDropLine()
 }
 
 registerFileDrop({ dragover: onFileDragOver, drop: onFileDrop, dragleave: onFileDragLeave })
