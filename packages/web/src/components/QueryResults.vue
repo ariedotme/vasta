@@ -2,7 +2,7 @@
 // Live results of a query, laid out as the query says. Re-runs when the query changes and when
 // objects change anywhere (debounced), so embedded queries stay current.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import type { BoardSettings, Id, ObjectSummary, QueryDef, TableSettings } from '@vasta/core'
+import type { BoardSettings, CalendarSettings, Id, ObjectSummary, QueryDef, TableSettings } from '@vasta/core'
 import { pinMenu } from '../lib/actions.ts'
 import { onChange } from '../lib/events.ts'
 import { displayTitle } from '../lib/format.ts'
@@ -15,7 +15,7 @@ import { copyObjectLink, openObject } from '../lib/open.ts'
 
 /** `readonly`: property cells of a table do not edit (a whiteboard card, a page that cannot be edited). */
 const props = defineProps<{ query: QueryDef; parentId?: Id; limit?: number; readonly?: boolean }>()
-const emit = defineEmits<{ table: [table: TableSettings]; board: [board: BoardSettings] }>()
+const emit = defineEmits<{ table: [table: TableSettings]; board: [board: BoardSettings]; calendar: [calendar: CalendarSettings | undefined] }>()
 
 const results = ref<ObjectSummary[]>([])
 const loading = ref(true)
@@ -52,7 +52,9 @@ onBeforeUnmount(() => {
   clearTimeout(timer)
 })
 
-const shown = computed(() => (props.limit && !showAll.value ? results.value.slice(0, props.limit) : results.value))
+// A calendar places every result on its day: a limit would leave some days out.
+const limited = computed(() => !!props.limit && !showAll.value && props.query.layout !== 'calendar')
+const shown = computed(() => (limited.value ? results.value.slice(0, props.limit) : results.value))
 
 function moved(saved: ObjectSummary) {
   const index = results.value.findIndex((o) => o.id === saved.id)
@@ -88,15 +90,17 @@ defineExpose({ count: computed(() => results.value.length) })
         :list="query.list"
         :board="query.board"
         :cards="query.cards"
+        :calendar="query.calendar"
         :manual="!query.sort?.length"
         :open-in="query.openIn"
         :readonly="readonly"
         @table="emit('table', $event)"
         @board="emit('board', $event)"
+        @calendar="emit('calendar', $event)"
         @moved="moved({ ...$event, preview: '' })"
         @menu="objectMenu"
       />
-      <button v-if="limit && results.length > limit && !showAll" class="mt-2 text-xs text-ink-faint hover:text-ink" @click="showAll = true">
+      <button v-if="limited && results.length > limit!" class="mt-2 text-xs text-ink-faint hover:text-ink" @click="showAll = true">
         {{ t('query.showAll', { count: results.length }) }}
       </button>
     </template>

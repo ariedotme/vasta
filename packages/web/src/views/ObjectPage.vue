@@ -1080,7 +1080,7 @@ async function startFrom(template: ObjectRecord) {
             <QueryEditor :query="object.query ?? { typeIds: [] }" @update="setQuery" />
           </div>
         </div>
-        <QueryResults class="mt-4" :query="object.query ?? { typeIds: [] }" :parent-id="object.id" @table="setQuery({ ...(object.query ?? { typeIds: [] }), table: $event })" @board="setQuery({ ...(object.query ?? { typeIds: [] }), board: $event })" />
+        <QueryResults class="mt-4" :query="object.query ?? { typeIds: [] }" :parent-id="object.id" @table="setQuery({ ...(object.query ?? { typeIds: [] }), table: $event })" @board="setQuery({ ...(object.query ?? { typeIds: [] }), board: $event })" @calendar="setQuery({ ...(object.query ?? { typeIds: [] }), calendar: $event })" />
       </section>
 
       <Teleport v-if="isWhiteboard && !embedded" defer :to="`#${boardSlot}`" :disabled="!boardLayout">

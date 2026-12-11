@@ -6,6 +6,16 @@ GitHub release page.
 
 ## Unreleased
 
+### Added
+
+- **Calendar layout for type views and queries.** Next to List, Grid, Wall, Gallery, Table and
+  Board, a view can now be a Calendar: its objects on the days of a date you pick (Tasks by Due,
+  Content by Publication date, or when they were created or last edited), by month or by week.
+  Drag an object to another day to change its date, or a timed one's end to change how long it
+  lasts; click an empty day to make a new one with that date. Objects without the date wait in a
+  side list, from which they drag onto a day. The view's filters still apply, and it reads only
+  the days shown. ([#109](https://github.com/ariedotme/vasta/pull/109), @lugopt)
+
 ### Changed
 
 - **Calendar: show or hide each type.** The calendar remembers which dated object types you hide
