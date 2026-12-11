@@ -430,6 +430,7 @@ const layouts = computed<{ layout: ViewLayout; label: string; icon: string }[]>(
   { layout: 'gallery', label: t('views.layout.gallery'), icon: 'ph:images' },
   { layout: 'table', label: t('views.layout.table'), icon: 'ph:table' },
   { layout: 'kanban', label: t('views.layout.kanban'), icon: 'ph:kanban' },
+  { layout: 'calendar', label: t('views.layout.calendar'), icon: 'ph:calendar-blank' },
 ])
 const layoutAnchor = ref<HTMLElement | null>(null)
 const layoutOpen = ref(false)
@@ -621,7 +622,7 @@ async function newMenu(event: MouseEvent) {
           <AppIcon :fallback="sort.direction === 'asc' ? 'ph:sort-ascending' : 'ph:sort-descending'" />
           {{ sortFields.find((f) => f.field === sort.field)?.label }}
         </button>
-        <button ref="groupAnchor" class="flex items-center gap-1 rounded-lg px-2 py-1.5 text-ink-soft hover:bg-hover" @click="groupOpen = !groupOpen">
+        <button v-if="view.layout !== 'calendar'" ref="groupAnchor" class="flex items-center gap-1 rounded-lg px-2 py-1.5 text-ink-soft hover:bg-hover" @click="groupOpen = !groupOpen">
           <AppIcon fallback="ph:rows" />
           {{ groupField ? groupFields.find((f) => f.field === groupField)?.label ?? t('views.group') : t('views.group') }}
         </button>
@@ -731,10 +732,12 @@ async function newMenu(event: MouseEvent) {
       :list="view.list"
       :board="view.board"
       :cards="view.cards"
+      :calendar="view.calendar"
       :manual="manual"
       :open-in="view.openIn"
       @table="updateView({ table: $event })"
       @board="updateView({ board: $event })"
+      @calendar="updateView({ calendar: $event })"
       @manual="updateView({ sort: undefined })"
       @menu="objectMenu"
       @moved="moved"

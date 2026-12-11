@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// A set of objects shown in one of the view layouts (list, table, wall, grid, gallery, board),
+// A set of objects shown in one of the view layouts (list, table, wall, grid, gallery, board, calendar),
 // optionally grouped. Used by type pages, query pages and queries embedded in documents.
 import { computed, nextTick, provide, ref, watch, type Directive } from 'vue'
-import type { BoardSettings, CardLayout, CardSettings, Id, ListSettings, ObjectRecord, ObjectSummary, PropertyDef, PropertyValue, SelectOption, TableSettings, ViewLayout, ViewOpenIn } from '@vasta/core'
+import type { BoardSettings, CalendarSettings, CardLayout, CardSettings, Id, ListSettings, ObjectRecord, ObjectSummary, PropertyDef, PropertyValue, SelectOption, TableSettings, ViewLayout, ViewOpenIn } from '@vasta/core'
 import { addSelectOption, setProperty } from '../lib/actions.ts'
 import { resolveCard } from '../lib/cards.ts'
 import { chip } from '../lib/colors.ts'
@@ -14,6 +14,7 @@ import { lastError, summaryOf, typesById } from '../lib/state.ts'
 import { objectColor } from '../lib/tags.ts'
 import AppIcon from './AppIcon.vue'
 import BoardView from './BoardView.vue'
+import CalendarLayout from './CalendarLayout.vue'
 import TypeIcon from './TypeIcon.vue'
 import ObjectCard from './ObjectCard.vue'
 import ObjectChip from './ObjectChip.vue'
@@ -38,6 +39,8 @@ const props = defineProps<{
   board?: BoardSettings
   /** Per-layout card settings for grid, wall and gallery. */
   cards?: Partial<Record<CardLayout, CardSettings>>
+  /** The calendar layout's settings. */
+  calendar?: CalendarSettings | undefined
   manual?: boolean
   /** Where a click on an object opens it, as saved on the view or query; unset: as its type says. */
   openIn?: ViewOpenIn
@@ -50,6 +53,7 @@ const emit = defineEmits<{
   created: [object: ObjectRecord]
   table: [table: TableSettings]
   board: [board: BoardSettings]
+  calendar: [calendar: CalendarSettings | undefined]
   manual: []
 }>()
 
@@ -213,6 +217,15 @@ const cardGridClass = computed(() => {
     @created="emit('created', $event)"
     @board="emit('board', $event)"
     @manual="emit('manual')"
+  />
+
+  <CalendarLayout
+    v-else-if="layout === 'calendar'"
+    :objects="objects"
+    :type-ids="typeIds"
+    :calendar="calendar"
+    :readonly="readonly"
+    @calendar="emit('calendar', $event)"
   />
 
   <!-- Container queries: the same view sits in a full page or in a narrow document column. -->

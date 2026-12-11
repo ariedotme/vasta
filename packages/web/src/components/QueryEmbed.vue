@@ -58,7 +58,7 @@ onBeforeUnmount(() => void save())
       <QueryEditor :query="query" @update="edit" />
     </div>
     <div class="border-t border-line px-3 py-3">
-      <QueryResults :query="query" :parent-id="parentId" :limit="24" :readonly="readonly" @table="edit({ ...query, table: $event })" @board="edit({ ...query, board: $event })" />
+      <QueryResults :query="query" :parent-id="parentId" :limit="24" :readonly="readonly" @table="edit({ ...query, table: $event })" @board="edit({ ...query, board: $event })" @calendar="edit({ ...query, calendar: $event })" />
     </div>
   </div>
 </template>

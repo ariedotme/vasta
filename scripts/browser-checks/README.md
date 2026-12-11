@@ -21,6 +21,7 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node refused.mjs             # a refused change: toast, Settings list, dismiss (PHONE=1, SHOTS=<dir>)
     node httpsave.mjs            # HTTP mode: a rename made elsewhere while typing is not undone
     node calendar.mjs [chromium|webkit] [base] [phone]   # repeating dates: drag, resize, the three choices, bars, a repeating task's checkbox; phone = long press (chromium)
+    node calendar-view.mjs [chromium|webkit] [base]   # the calendar layout of a type's view: picked from the layout menu, a task dragged to another day, one without a date dragged from the side list, a click on an empty day makes a task due then, Week saved with the view, created dates shown and not movable
     node table.mjs [chromium|webkit] [base]   # Columns menu, resizing, filters through a relation (MODE=json too)
     node formula.mjs [chromium|webkit] [base]  # a formula column, writing one in Type settings, sort, filter, the object page (MODE=json too)
     node blocks.mjs [chromium|webkit] [base]   # block colors, copy link to block, opening it, ids of duplicates (MODE=json too)
