@@ -442,6 +442,13 @@ export interface Backlink {
   via: string
 }
 
+/** An object whose relation property `via` points to `toId`: the other side of a relation. */
+export interface Referrer {
+  toId: Id
+  via: Id
+  object: ObjectSummary
+}
+
 export interface MediaInfo {
   /** The stored file, when Vasta holds a copy of the media. */
   file?: StoredFile

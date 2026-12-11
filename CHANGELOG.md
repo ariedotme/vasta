@@ -6,6 +6,16 @@ GitHub release page.
 
 ## Unreleased
 
+### Added
+
+- **Formulas: the other side of a relation, and project progress from its tasks.** A formula can
+  read the objects pointing to this one, by the name that side shows: on a project, `{Tasks}` is
+  the tasks whose Project relation points to it and `{Tasks.Estimate}` their estimates. A new
+  built-in field, Done, is true when an object's status is in the done category, and `countif()`
+  counts the values equal to one, so a project's progress reads
+  `countif({Tasks.Done}, true) / count({Tasks})`. Sorting and filtering by such a formula work as
+  with any other. ([#107](https://github.com/ariedotme/vasta/pull/107), @lugopt)
+
 ### Changed
 
 - **Calendar: show or hide each type.** The calendar remembers which dated object types you hide

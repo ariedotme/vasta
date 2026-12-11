@@ -1,6 +1,7 @@
 // Formula properties in the test env: a formula column in a table view, writing one in Type
 // settings with field names (and the field buttons), sorting and filtering by it, an error shown
-// for a bad formula, and the object page recomputing it as a field changes.
+// for a bad formula, the object page recomputing it as a field changes, and a formula reading the
+// other side of a relation (a buyer's orders) kept in step as orders change.
 //   node formula.mjs [chromium|webkit] [base]        MODE=json: the replica turned off (HTTP mode)
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -58,14 +59,22 @@ const space = (await get('/api/spaces'))[0]
 
 const tag = `${engine}-${Date.now() % 100000}`
 const person = await post('/api/types', { spaceId: space.id, name: `Buyer ${tag}`, pluralName: `Buyers ${tag}` })
-await put(`/api/types/${person.id}`, { ...person, properties: [{ id: 'country', kind: 'text', name: 'Country' }] })
+await put(`/api/types/${person.id}`, {
+  ...person,
+  properties: [
+    { id: 'country', kind: 'text', name: 'Country' },
+    // The other side of the orders' Buyer relation, named by its reverse name.
+    { id: 'spent', kind: 'formula', name: 'Spent', expression: 'count({~buyer}) + " orders, " + sum({~buyer.total})' },
+  ],
+  views: [{ id: `${person.id}:all`, name: 'All', layout: 'table' }],
+})
 const orderNew = await post('/api/types', { spaceId: space.id, name: `Order ${tag}`, pluralName: `Orders ${tag}` })
 const order = await put(`/api/types/${orderNew.id}`, {
   ...orderNew,
   properties: [
     { id: 'price', kind: 'number', name: 'Price' },
     { id: 'qty', kind: 'number', name: 'Quantity' },
-    { id: 'buyer', kind: 'relation', name: 'Buyer', targetTypeIds: [person.id], multiple: false },
+    { id: 'buyer', kind: 'relation', name: 'Buyer', targetTypeIds: [person.id], multiple: false, reverseName: 'Purchases' },
     { id: 'total', kind: 'formula', name: 'Total', expression: '{price} * {qty}' },
   ],
   views: [{ id: `${orderNew.id}:all`, name: 'All', layout: 'table' }],
@@ -135,6 +144,18 @@ try {
   await price.fill('5')
   await price.press('Tab')
   await until(async () => (await totalRow.textContent())?.includes('20'), 'Total 20 after the price changes')
+  await until(async () => (await get(`/api/objects/${coffee.id}`)).props.price?.value === 5, 'the new price saved')
+
+  step('a formula reads the other side of a relation, and follows changes to it')
+  await page.goto(`${base}/t/${person.id}`)
+  await until(async () => (await column('spent'))?.join() === `Ana ${tag}=1 orders, 20`, 'one order of 20')
+  await post('/api/objects', { typeId: order.id, title: 'Cake', props: { price: { kind: 'number', value: 4 }, qty: { kind: 'number', value: 1 }, buyer: { kind: 'relation', value: [ana.id] } } })
+  await until(async () => (await column('spent'))?.join() === `Ana ${tag}=2 orders, 24`, 'a new order counted')
+  await page.click('button[title="Type settings"]')
+  // The formula's settings open from its Options button (the first textarea is the type's description).
+  await page.locator('div.flex.items-center.gap-2', { has: page.locator('span', { hasText: /^Formula$/ }) }).locator('button[title="Options"]').click()
+  await until(() => page.locator('textarea[placeholder="{Price} * {Quantity}"]').inputValue().then((v) => v === 'count({Purchases}) + " orders, " + sum({Purchases.Total})'), 'shown with the reverse name')
+  await page.keyboard.press('Escape')
 } finally {
   for (const type of [order, person]) await page.request.delete(`${base}/api/types/${type.id}`, { headers })
 }

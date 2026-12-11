@@ -15,6 +15,7 @@ export const READ_METHODS = [
   'getObjectSummaries',
   'requireObject',
   'backlinks',
+  'referrers',
   'requireType',
   'trash',
   'inbox',

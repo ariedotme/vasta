@@ -1498,6 +1498,14 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return c.json({ unread: notifications.unread(userOf(c).id) })
   })
 
+  /** Objects whose relations point to these ids: `?ids=a,b&relations=r` (formulas reading the other side of a relation). */
+  api.get('/referrers', (c) => {
+    const list = (name: string) => (c.req.query(name) ?? '').split(',').filter(Boolean).slice(0, 200)
+    const spaces = spaceIdsOf(c)
+    const ids = list('ids').filter((id) => spaces.has(store.objectSpaceId(id) ?? ''))
+    return c.json(store.referrers(ids, list('relations')).filter((r) => spaces.has(r.object.spaceId)))
+  })
+
   api.get('/objects/:id/backlinks', (c) => {
     const spaces = spaceIdsOf(c)
     return c.json(store.backlinks(c.req.param('id')).filter((b) => spaces.has(b.object.spaceId)))

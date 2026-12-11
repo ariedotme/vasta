@@ -682,7 +682,10 @@ export class AgentTools {
     for (const def of type?.properties ?? []) {
       if (def.kind === 'formula') {
         const related = (id: Id) => this.store.getObjectSummaries([id]).find((o) => o.spaceId === object.spaceId)
-        const value = evaluateFormula(object, def, { types, related, personName: (id) => this.store.getUser(id)?.name, ...this.context() })
+        // The other side of a relation (`{Tasks}`): objects the agent may see that point here.
+        const referrers = (id: Id, relation: Id) =>
+          this.store.referrers([id], [relation]).flatMap((r) => (r.object.spaceId === object.spaceId && this.visible(r.object) ? [r.object] : []))
+        const value = evaluateFormula(object, def, { types, related, referrers, personName: (id) => this.store.getUser(id)?.name, ...this.context() })
         if (value.kind !== 'empty') properties[def.name] = formulaOutput(value, this.captures.timeZone)
         continue
       }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A load test: a space with many made-up objects, then the real server answering what the app asks
-// for (the space, search, a type's objects, a query, a month of the calendar, an object with its
-// backlinks, a full sync from nothing) and captures, one after another and many at once. Prints
+// for (the space, search, a type's objects, a query, projects sorted by a formula over their tasks,
+// a month of the calendar, an object with its backlinks, a full sync from nothing) and captures, one after another and many at once. Prints
 // how long each took (median, 95th percentile, slowest) and how big the answers were.
 //
 //   node packages/server/bench/load.ts [objects=20000] [--keep]
@@ -22,8 +22,8 @@ const PORT = 5290
 const base = `http://127.0.0.1:${PORT}`
 
 // ---------------------------------------------------------------------------
-// The data: pages with text that mentions earlier objects, tasks, books, and a daily note per day
-// for three years. Objects are made over those three years too, and some changed later, as an
+// The data: pages with text that mentions earlier objects, tasks in projects, books, and a daily
+// note per day for three years. Objects are made over those three years too, and some changed later, as an
 // import keeps them.
 
 const WORDS = 'garden water seedling tomato basil fence compost harvest autumn spring sprint review design sketch library sync engine note idea draft letter recipe bread coffee lunch walk river mountain story chapter author reading habit plan budget travel ticket museum'.split(' ')
@@ -44,6 +44,12 @@ const task = store.getType(builtinTypeId(space.id, 'task'))!
 const bookBase = newType(space.id, { name: 'Book', pluralName: 'Books' }, randomUUID(), at)
 const book: ObjectType = { ...bookBase, properties: [...bookBase.properties, { id: 'author', kind: 'text', name: 'Author' }, { id: 'pages', kind: 'number', name: 'Pages' }] }
 store.putType(book)
+// Projects, each with its progress read from the tasks pointing to it (the other side of their Project relation).
+const projectBase = newType(space.id, { name: 'Project', pluralName: 'Projects' }, randomUUID(), at)
+const project: ObjectType = { ...projectBase, properties: [...projectBase.properties, { id: 'progress', kind: 'formula', name: 'Progress', expression: 'countif({~project.done}, true) / count({~project})' }] }
+store.putType(project)
+store.putType({ ...task, properties: [...task.properties, { id: 'project', kind: 'relation', name: 'Project', targetTypeIds: [project.id], multiple: false }] })
+const projects = Array.from({ length: Math.max(1, Math.round(count / 200)) }, (_, i) => store.putObject(newObject(project, { title: `Project ${i}` }, randomUUID(), at)))
 
 const made: ObjectRecord[] = []
 const body = (mentions: number): Doc => ({
@@ -62,7 +68,7 @@ store.transaction(() => {
     const type = roll < 0.6 ? page : roll < 0.9 ? task : book
     const props: ObjectRecord['props'] =
       type === task
-        ? { status: { kind: 'select', value: [pick(['todo', 'doing', 'done', 'done'])] }, due: { kind: 'date', value: { start: `${addDays('2026-10-22', Math.floor(random() * 120) - 60)}T00:00:00.000Z`, resolution: 'day' } } }
+        ? { project: { kind: 'relation', value: [pick(projects).id] }, status: { kind: 'select', value: [pick(['todo', 'doing', 'done', 'done'])] }, due: { kind: 'date', value: { start: `${addDays('2026-10-22', Math.floor(random() * 120) - 60)}T00:00:00.000Z`, resolution: 'day' } } }
         : type === book
           ? { author: { kind: 'text', value: `${pick(WORDS)} ${pick(WORDS)}` }, pages: { kind: 'number', value: 100 + Math.floor(random() * 600) } }
           : {}
@@ -132,6 +138,9 @@ await measure('search', 50, () => call('GET', `/api/spaces/${space.id}/search?q=
 await measure('all pages of a type', 5, () => call('GET', `/api/types/${page.id}/objects`))
 await measure('query: open tasks by due', 20, () =>
   call('POST', `/api/spaces/${space.id}/query`, { query: { typeIds: [task.id], filter: { kind: 'group', operator: 'and', items: [{ kind: 'filter', field: 'status', operator: 'is-not', value: { kind: 'literal', value: ['done'] } }] }, sort: [{ field: 'due', direction: 'asc' }] }, today: '2026-10-22', timeZone: 'UTC' })
+)
+await measure('query: projects by progress', 20, () =>
+  call('POST', `/api/spaces/${space.id}/query`, { query: { typeIds: [project.id], sort: [{ field: 'progress', direction: 'desc' }] }, today: '2026-10-22', timeZone: 'UTC' })
 )
 await measure('calendar: a month', 20, () => call('GET', `/api/spaces/${space.id}/calendar?from=2026-10-01&to=2026-10-31&timeZone=UTC`))
 await measure('an object', 50, () => call('GET', `/api/objects/${pick(made).id}`))

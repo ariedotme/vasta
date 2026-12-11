@@ -8,7 +8,7 @@ import { api } from './api.ts'
 import { router } from '../router.ts'
 import { notifyDesktop, type DesktopNotification } from './platform.ts'
 import { onReplicaChanges, onReplicaRefused, pokeReplica, useReplica } from './replica.ts'
-import { cachedSummary, notice, refreshCounts, refreshSpaces, replaceType, requestSummaries } from './state.ts'
+import { cachedSummary, notice, refreshCounts, refreshReferrers, refreshSpaces, replaceType, requestSummaries } from './state.ts'
 
 // The server only sends events of the spaces the user is a member of.
 export type ChangeEvent =
@@ -32,7 +32,7 @@ function dispatch(event: ChangeEvent) {
     const cached = cachedSummary(event.id)
     if (cached && cached.updatedAt < event.updatedAt) requestSummaries([event.id], true)
     clearTimeout(countsTimer)
-    countsTimer = setTimeout(() => void refreshCounts(), 500)
+    countsTimer = setTimeout(() => (void refreshCounts(), refreshReferrers()), 500)
   } else if (event.kind === 'type') {
     void api.type(event.id).then(replaceType, () => {})
   } else if (event.kind === 'space') {

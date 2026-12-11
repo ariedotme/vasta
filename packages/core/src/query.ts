@@ -34,6 +34,8 @@ export interface QueryContext {
   timeZone: string
   /** Objects reached through relations, for filters on a related object's field (`author.country`). */
   related?: (id: Id) => ObjectSummary | undefined
+  /** Objects whose relation property `relation` points to `id`, for formulas reading the other side of a relation (`{Tasks}`). */
+  referrers?: (id: Id, relation: Id) => ObjectSummary[]
   /** A tag's parent tag: an object tagged #recipe/breakfast counts as tagged #recipe too. */
   tagParent?: (id: Id) => Id | undefined
   /** The user looking; the `me` variable ("assigned to me"). */
