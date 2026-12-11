@@ -648,6 +648,8 @@ export const ptBR: Messages = {
   'object.colorFrom': 'De {name}',
   'object.colorParent': 'Usar a cor da tag pai',
   'object.colorDefault': 'Usar a cor padrão',
+  'object.iconColor': 'Cor do ícone',
+  'object.typeColor': 'Cor do tipo',
   'object.parentTag': 'Tag pai',
   'object.change': 'Alterar',
   'object.none': 'Nenhuma',

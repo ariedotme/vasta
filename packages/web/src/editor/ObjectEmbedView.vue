@@ -6,7 +6,7 @@ import EmbedFrame from '../components/EmbedFrame.vue'
 import QueryEmbed from '../components/QueryEmbed.vue'
 import BlockEmbed from './BlockEmbed.vue'
 import BoardEmbed from '../components/whiteboard/BoardEmbed.vue'
-import { chip, iconTextClasses } from '../lib/colors.ts'
+import { chip } from '../lib/colors.ts'
 import { embedFor } from '../lib/embeds.ts'
 import { displayTitle } from '../lib/format.ts'
 import { typeName } from '../lib/i18n.ts'
@@ -14,6 +14,7 @@ import { imageOf } from '../lib/media.ts'
 import { PAGE_OBJECT_ID } from '../lib/page.ts'
 import { summaryOf, typesById } from '../lib/state.ts'
 import { openObject } from '../lib/open.ts'
+import { objectIconClass } from '../lib/tags.ts'
 
 const props = defineProps(nodeViewProps)
 const objectId = computed(() => props.node.attrs.objectId as string)
@@ -47,7 +48,7 @@ const player = computed(() => (display.value === 'embed' && type.value?.system =
 
     <!-- Inline: one line, like a link that takes a whole row -->
     <button v-else-if="display === 'inline'" class="flex w-full items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-hover" @click="open">
-      <AppIcon :icon="summary?.icon ?? type?.icon" fallback="ph:file-text" :class="type?.color ? iconTextClasses[type.color] : 'text-ink-soft'" />
+      <AppIcon :icon="summary?.icon ?? type?.icon" fallback="ph:file-text" :class="objectIconClass(summary, type)" />
       <span class="truncate font-medium underline decoration-line-strong underline-offset-[3px]">{{ title }}</span>
     </button>
 

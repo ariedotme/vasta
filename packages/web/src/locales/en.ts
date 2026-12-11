@@ -648,6 +648,8 @@ export const en = {
   'object.colorFrom': 'From {name}',
   'object.colorParent': 'Take the parent tag’s color',
   'object.colorDefault': 'Use the default color',
+  'object.iconColor': 'Icon color',
+  'object.typeColor': 'Type’s color',
   'object.parentTag': 'Parent tag',
   'object.change': 'Change',
   'object.none': 'None',

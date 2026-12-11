@@ -2,6 +2,7 @@
 // and filters on a tag take its sub-tags too (core's querySpace). Tags may have a color of their own.
 // Making a tag from a path is tagFromPath in actions.ts.
 import type { ColorName, Id, ObjectSummary, ObjectType } from '@vasta/core'
+import { iconTextClasses } from './colors.ts'
 import { summaryOf } from './state.ts'
 
 /** Tags without a color of their own. */
@@ -49,10 +50,17 @@ export function descendantsOf(id: Id, tags: ObjectSummary[]): ObjectSummary[] {
 }
 
 /**
- * The color an object's icon shows: a tag's (or a habit's) own color, else its type's. Lists,
- * pickers and ⌘K go through it, so tags look the same everywhere.
+ * The color an object's icon shows: the object's own color, else its type's (a tag without one takes
+ * its nearest parent's, then the default). Every place that shows an object's icon goes through it
+ * (or objectIconClass), so an object's own color is never forgotten somewhere.
  */
 export function objectColor(object: Pick<ObjectSummary, 'id' | 'parentId' | 'color'> | undefined, type: ObjectType | undefined): ColorName | undefined {
   if (type?.system === 'tag') return tagColor(object)
   return object?.color ?? type?.color
+}
+
+/** The text class that tints an object's icon (objectColor), or `fallback` when it has no color. */
+export function objectIconClass(object: Pick<ObjectSummary, 'id' | 'parentId' | 'color'> | undefined, type: ObjectType | undefined, fallback = 'text-ink-soft'): string {
+  const color = objectColor(object, type)
+  return color ? iconTextClasses[color] : fallback
 }
