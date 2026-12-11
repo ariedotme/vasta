@@ -357,6 +357,67 @@ describe('Telegram bot', () => {
     expect(texts()).toEqual(['now saved'])
   })
 
+  it('routes a group, or a forum topic of it, to the space linked with /space, for that space\'s members only', async () => {
+    const { capture, store, app, raw } = setup()
+    const accounts = new AccountService({ store, capture })
+    const arie = store.listUsers()[0]!
+    store.putUser({ ...arie, telegramUserId: 7 })
+    store.putSpace({ id: 'acme', name: 'Acme', sidebar: [], createdAt: '2026-10-18T12:00:00.000Z' })
+    for (const type of createBuiltinTypes('acme', '2026-10-18T00:00:00.000Z')) store.putType(type)
+    store.putMember({ spaceId: 'acme', userId: arie.id, role: 'owner', createdAt: '2026-10-18T00:00:00.000Z' })
+    const ana = asUser(raw, store, { username: 'ana', spaces: ['s'] })
+    store.putUser({ ...ana.user, telegramUserId: 8 })
+
+    let id = 0
+    // A message in a forum topic replies to the topic's first message, which carries its name.
+    const inTopic = (thread: number | undefined, text: string, from: number): TelegramUpdate => ({
+      update_id: 100 + ++id,
+      message: {
+        message_id: id, chat: { id: -500, type: 'supergroup', title: 'Companies' }, from: { id: from }, date: 0, text,
+        ...(thread ? { message_thread_id: thread, is_topic_message: true, reply_to_message: { message_id: thread, forum_topic_created: { name: 'Acme' } } } : {}),
+      },
+    })
+    const send = async (...updates: TelegramUpdate[]) => {
+      const telegram = fakeTelegram(updates)
+      store.setMeta('telegram.offset', '0')
+      await new TelegramBot({ token: 't', ...telegramAccess({ store, accounts, allowedChatIds: [-500] }), store, fetch: telegram.fetch, log: quiet }).pollOnce(undefined, 0)
+      return telegram.calls.filter((c) => c.method === 'sendMessage').map((c) => ({ thread: c.body.message_thread_id, text: c.body.text }))
+    }
+    const texts = (spaceId: string) => (capture.todayNote(spaceId).content.body?.content ?? []).filter((n) => n.type === 'callout').map((n) => n.content![0]!.content![0]!.text)
+
+    expect(await send(inTopic(10, '/space', 7))).toEqual([{ thread: 10, text: expect.stringContaining('This topic is not linked to a space') }])
+    expect(await send(inTopic(10, '/space@vasta_bot acme', 7))).toEqual([{ thread: 10, text: 'Linked: what members of “Acme” send in this topic now goes there. Messages from anyone else are not saved.' }])
+    expect(await send(
+      inTopic(10, 'for acme', 7),
+      inTopic(10, 'from ana', 8),
+      inTopic(10, '/space Space', 8),
+      inTopic(undefined, 'in general', 7),
+      inTopic(11, 'another topic', 8),
+      inTopic(10, '/space', 7),
+    )).toEqual([
+      { thread: 10, text: "Not saved: this topic goes to a space you don't have access to." },
+      { thread: 10, text: 'Only members of the space this topic goes to can change it.' },
+      { thread: 10, text: 'What members of that space send in this topic goes to “Acme”.' },
+    ])
+    expect(texts('acme')).toEqual(['for acme'])
+    expect(texts('s')).toEqual(['in general', 'another topic'])
+    // Private chats keep going to the capture space.
+    const privately = await send({ update_id: 200, message: { message_id: 200, chat: { id: 7, type: 'private' }, from: { id: 7 }, date: 0, text: '/space Acme' } })
+    expect(privately[0]!.text).toMatch(/^In a private chat/)
+
+    // Settings shows the links (the space's name only to its members), renames and removes them, and makes none.
+    const state = await (await app.request('/api/auth/channels')).json()
+    expect(state.telegram.allowedChats).toEqual([{ id: -500, title: 'Companies', topics: [{ threadId: 10, title: 'Acme', spaceId: 'acme', spaceName: 'Acme' }] }])
+    const theirs = await (await ana.request('/api/auth/channels')).json()
+    expect(theirs.telegram.allowedChats[0].topics[0].spaceName).toBeUndefined()
+    const put = (data: unknown) => app.request('/api/auth/channels/telegram', { method: 'PUT', body: JSON.stringify(data), headers: { 'content-type': 'application/json', 'x-requested-with': 'vasta' } })
+    const renamed = await (await put({ allowedChats: [{ id: -500, title: 'Companies', spaceId: 'acme', topics: [{ threadId: 10, title: 'Acme Inc', spaceId: 'acme' }, { threadId: 12, spaceId: 'acme' }] }] })).json()
+    expect(renamed.telegram.allowedChats).toEqual([{ id: -500, title: 'Companies', topics: [{ threadId: 10, title: 'Acme Inc', spaceId: 'acme', spaceName: 'Acme' }] }])
+
+    expect(await send(inTopic(10, '/space none', 7), inTopic(10, 'after unlinking', 7))).toEqual([{ thread: 10, text: 'Unlinked. What people send in this topic now goes to their own capture space.' }])
+    expect(texts('s')).toEqual(['in general', 'another topic', 'after unlinking'])
+  })
+
   it('links a sender with a code from the app, even before anyone is linked', async () => {
     const { capture, store, clock } = setup()
     const accounts = new AccountService({ store, capture, now: () => clock.at })

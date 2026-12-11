@@ -2183,6 +2183,12 @@ export const ja: Messages = {
   'settings.telegram.listenOnlyThis': 'このチャットのみ受信する',
   'settings.telegram.chatIdHint': '受信対象のチャットでボットに /id と送ると ID が表示されます。無視されたチャットにメッセージを送ると「最近無視されたチャット」に表示されます。',
   'settings.telegram.adminOnlyChats': 'チャットの設定はこのサーバーをセットアップしたアカウントのみ行えます。',
+  'settings.telegram.wholeChat': 'チャット全体',
+  'settings.telegram.unlinkSpace': 'リンク解除',
+  'settings.telegram.renameTopic': 'トピック名を変更',
+  'settings.telegram.topic': 'トピック {id}',
+  'settings.telegram.otherSpace': '参加していないスペース',
+  'settings.telegram.spaceHint': 'グループやそのトピックをスペースに送るには、そのスペースのメンバーがそこで /space <名前> を送信します。そのスペースのメンバーだけがそこからキャプチャできます。',
 
   'settings.tokens.description': 'チャネルごとに別のトークンを発行できるため、他に影響せず個別に失効させられます。キャプチャはキャプチャ用スペースに保存されます。',
   'settings.tokens.codexLabel': 'Codex（~/.codex/config.toml、環境変数に VASTA_TOKEN を設定）',

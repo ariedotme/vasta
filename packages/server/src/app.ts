@@ -608,6 +608,11 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   // user's, so only its first account (who set it up) changes them; everyone else sees the state.
   const channels = telegram?.channels ?? new ChannelSettings(store)
   const isFirstAccount = (userId: Id) => users.isServerAdmin(userId)
+  /** A linked space's name, for those who can see the space. */
+  const spaceName = (userId: Id, spaceId: Id | undefined) => {
+    const space = spaceId && users.canUse(userId, spaceId) ? store.getSpace(spaceId) : undefined
+    return space ? { spaceName: space.name } : {}
+  }
   const channelState = (userId: Id) => {
     const bot = telegram?.username()
     const manage = isFirstAccount(userId)
@@ -617,7 +622,11 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
         ...(bot ? { bot } : {}),
         linked: store.getUser(userId)?.telegramUserId !== undefined,
         linkedAccounts: store.listUsers().filter((u) => u.telegramUserId !== undefined).length,
-        allowedChats: channels.allowedChats(),
+        allowedChats: channels.allowedChats().map((chat) => ({
+          ...chat,
+          ...spaceName(userId, chat.spaceId),
+          ...(chat.topics ? { topics: chat.topics.map((topic) => ({ ...topic, ...spaceName(userId, topic.spaceId) })) } : {}),
+        })),
         manage,
         ...(manage ? { ignoredChats: channels.ignoredChats() } : {}),
       },
@@ -627,13 +636,25 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
 
   authApi.get('/channels', appAuth, (c) => c.json(channelState(c.get('auth').user.id)))
 
-  /** The chats the bot listens in ({ allowedChats: [{ id, title? }] }; empty: any chat a linked account writes in). */
+  /**
+   * The chats the bot listens in ({ allowedChats: [{ id, title?, spaceId?, topics?: [{ threadId, title?, spaceId }] }] };
+   * empty: any chat a linked account writes in). Links to spaces are made with /space in Telegram; here they are renamed or removed.
+   */
   authApi.put('/channels/telegram', appAuth, async (c) => {
     const userId = c.get('auth').user.id
     if (!isFirstAccount(userId)) return c.json({ error: 'only the account that set up this server changes its channels' }, 403)
     const body = await c.req.json<{ allowedChats?: TelegramChat[] }>().catch(() => ({}) as { allowedChats?: TelegramChat[] })
     if (!Array.isArray(body.allowedChats)) return c.json({ error: 'allowedChats is required' }, 400)
-    channels.setAllowedChats(body.allowedChats)
+    // Settings renames or removes links to spaces; only /space, sent by a member of the space, makes one.
+    const before = new Map(channels.allowedChats().map((chat) => [chat.id, chat]))
+    channels.setAllowedChats(
+      body.allowedChats.map((chat) => {
+        const old = before.get(Number(chat?.id))
+        const { spaceId, topics, ...rest } = chat ?? ({} as TelegramChat)
+        const kept = Array.isArray(topics) ? topics.filter((t) => old?.topics?.some((o) => o.threadId === Number(t?.threadId) && o.spaceId === t?.spaceId)) : []
+        return { ...rest, ...(spaceId && spaceId === old?.spaceId ? { spaceId } : {}), ...(kept.length ? { topics: kept } : {}) }
+      }),
+    )
     return c.json(channelState(userId))
   })
 

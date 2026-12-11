@@ -397,9 +397,23 @@ export interface SessionInfo {
   current: boolean
 }
 
+/** A forum topic linked to a space (/space in Telegram). */
+export interface TelegramTopic {
+  threadId: number
+  title?: string
+  spaceId: Id
+  /** The space's name, when you are a member of it. */
+  spaceName?: string
+}
+
 export interface TelegramChat {
   id: number
   title?: string
+  /** Captures in this chat go to this space (a topic's own wins). */
+  spaceId?: Id
+  /** The space's name, when you are a member of it. */
+  spaceName?: string
+  topics?: TelegramTopic[]
 }
 
 /** The capture channels the server runs (server/src/channels.ts). */
