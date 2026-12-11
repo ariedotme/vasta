@@ -14,7 +14,7 @@ GitHub release page.
   Drag an object to another day to change its date, or a timed one's end to change how long it
   lasts; click an empty day to make a new one with that date. Objects without the date wait in a
   side list, from which they drag onto a day. The view's filters still apply, and it reads only
-  the days shown.
+  the days shown. ([#109](https://github.com/ariedotme/vasta/pull/109), @lugopt)
 
 ### Changed
 
