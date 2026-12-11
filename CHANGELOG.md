@@ -15,7 +15,7 @@ GitHub release page.
   is saved. A topic's space wins over the chat's; `/space` alone says where messages go,
   `/space none` removes the link. Settings › Telegram shows the links under each chat, to rename
   or remove. Private chats keep going to your capture space, and the bot's replies stay in the
-  topic.
+  topic. ([#111](https://github.com/ariedotme/vasta/pull/111), @lugopt)
 
 ### Changed
 
