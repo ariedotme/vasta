@@ -2183,6 +2183,12 @@ export const en = {
   'settings.telegram.listenOnlyThis': 'Listen only in this chat',
   'settings.telegram.chatIdHint': 'Send /id to the bot in a chat it listens in to see the id; a message in a chat it ignores shows up under “Ignored lately”.',
   'settings.telegram.adminOnlyChats': 'The account that set up this server chooses the chats.',
+  'settings.telegram.wholeChat': 'Whole chat',
+  'settings.telegram.unlinkSpace': 'Unlink',
+  'settings.telegram.renameTopic': 'Rename topic',
+  'settings.telegram.topic': 'Topic {id}',
+  'settings.telegram.otherSpace': 'a space you are not in',
+  'settings.telegram.spaceHint': 'To send a group, or one of its topics, to a space, a member of that space sends /space <name> there. Only that space’s members capture there.',
 
   'settings.tokens.description': 'Each channel gets its own token, so you can revoke one without touching the others. Captures go to your capture space.',
   'settings.tokens.codexLabel': 'Codex (~/.codex/config.toml, with VASTA_TOKEN in the environment)',

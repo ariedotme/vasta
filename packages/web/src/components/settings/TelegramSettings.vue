@@ -2,11 +2,12 @@
 // Link the user's Telegram account: the app shows a one-time code, the user sends it to the bot
 // (or opens the t.me deep link, which sends it for them). The page polls until the link lands.
 // Below, the chats the bot listens in: the server's first account changes them (allowing a chat
-// the bot ignored lately, or one by its id), everyone else sees them.
+// the bot ignored lately, or one by its id), everyone else sees them. Under each chat, its links to
+// spaces (made with /space in Telegram), which the same account renames or removes.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { authApi, type ChannelState, type TelegramChat } from '../../lib/api.ts'
+import { authApi, type ChannelState, type TelegramChat, type TelegramTopic } from '../../lib/api.ts'
 import { t } from '../../lib/i18n.ts'
-import { confirmDialog } from '../../lib/overlays.ts'
+import { confirmDialog, promptDialog } from '../../lib/overlays.ts'
 import AppIcon from '../AppIcon.vue'
 import SettingsSection from './SettingsSection.vue'
 import { errorText, field, primary, secondary } from './styles.ts'
@@ -67,6 +68,22 @@ async function anyChat() {
   })
   if (ok) await setChats([])
 }
+
+/** The list with one chat changed; links to spaces are only renamed or removed here. */
+const changeChat = (id: number, change: (chat: TelegramChat) => TelegramChat) =>
+  setChats((channels.value?.allowedChats ?? []).map((chat) => (chat.id === id ? change(chat) : chat)))
+const unlinkChat = (id: number) => changeChat(id, ({ spaceId: _, spaceName: __, ...chat }) => chat)
+const unlinkTopic = (id: number, threadId: number) =>
+  changeChat(id, (chat) => ({ ...chat, topics: (chat.topics ?? []).filter((t) => t.threadId !== threadId) }))
+
+async function renameTopic(id: number, topic: TelegramTopic) {
+  const title = await promptDialog({ title: t('settings.telegram.renameTopic'), value: topic.title ?? '', placeholder: topicName(topic), optional: true })
+  if (title === null) return
+  await changeChat(id, (chat) => ({ ...chat, topics: (chat.topics ?? []).map((t) => (t.threadId === topic.threadId ? { ...t, title: title.trim() } : t)) }))
+}
+
+const topicName = (topic: TelegramTopic) => topic.title || t('settings.telegram.topic', { id: topic.threadId })
+const spaceLabel = (link: { spaceName?: string }) => link.spaceName ?? t('settings.telegram.otherSpace')
 
 const chatName = (chat: TelegramChat) => chat.title ?? (chat.id > 0 ? t('settings.telegram.privateChat') : t('settings.telegram.group'))
 
@@ -149,12 +166,30 @@ async function unlink() {
         {{ t('settings.telegram.unlinkedIgnored') }}
       </p>
       <ul v-if="channels.allowedChats.length" class="mt-3 divide-y divide-line rounded-xl border border-line text-sm">
-        <li v-for="chat in channels.allowedChats" :key="chat.id" class="flex items-center gap-3 px-3 py-2">
-          <AppIcon :fallback="chat.id > 0 ? 'ph:user' : 'ph:users-three'" class="text-ink-soft" />
-          <span class="min-w-0 flex-1 truncate">{{ chatName(chat) }} <span class="text-xs text-ink-faint">{{ chat.id }}</span></span>
-          <button v-if="channels.manage" class="text-xs text-ink-soft hover:text-red-600" :disabled="savingChats" @click="removeChat(chat.id)">{{ t('common.remove') }}</button>
+        <li v-for="chat in channels.allowedChats" :key="chat.id" class="px-3 py-2">
+          <div class="flex items-center gap-3">
+            <AppIcon :fallback="chat.id > 0 ? 'ph:user' : 'ph:users-three'" class="text-ink-soft" />
+            <span class="min-w-0 flex-1 truncate">{{ chatName(chat) }} <span class="text-xs text-ink-faint">{{ chat.id }}</span></span>
+            <button v-if="channels.manage" class="text-xs text-ink-soft hover:text-red-600" :disabled="savingChats" @click="removeChat(chat.id)">{{ t('common.remove') }}</button>
+          </div>
+          <ul v-if="chat.spaceId || chat.topics?.length" class="mt-1.5 space-y-1 pl-7 text-xs" data-testid="telegram-space-links">
+            <li v-if="chat.spaceId" class="flex items-center gap-2">
+              <AppIcon fallback="ph:arrow-elbow-down-right" :size="13" class="text-ink-faint" />
+              <span class="min-w-0 flex-1 truncate text-ink-soft">{{ t('settings.telegram.wholeChat') }} → <span class="text-ink">{{ spaceLabel(chat) }}</span></span>
+              <button v-if="channels.manage" class="text-ink-soft hover:text-red-600" :disabled="savingChats" @click="unlinkChat(chat.id)">{{ t('settings.telegram.unlinkSpace') }}</button>
+            </li>
+            <li v-for="topic in chat.topics" :key="topic.threadId" class="flex items-center gap-2">
+              <AppIcon fallback="ph:hash" :size="13" class="text-ink-faint" />
+              <span class="min-w-0 flex-1 truncate text-ink-soft">{{ topicName(topic) }} → <span class="text-ink">{{ spaceLabel(topic) }}</span></span>
+              <template v-if="channels.manage">
+                <button class="text-ink-soft hover:underline" :disabled="savingChats" @click="renameTopic(chat.id, topic)">{{ t('common.rename') }}</button>
+                <button class="text-ink-soft hover:text-red-600" :disabled="savingChats" @click="unlinkTopic(chat.id, topic.threadId)">{{ t('settings.telegram.unlinkSpace') }}</button>
+              </template>
+            </li>
+          </ul>
         </li>
       </ul>
+      <p v-if="channels.allowedChats.length" class="mt-2 text-xs text-ink-faint">{{ t('settings.telegram.spaceHint') }}</p>
       <template v-if="channels.manage">
         <div v-if="channels.allowedChats.length && channels.ignoredChats?.length" class="mt-4">
           <h4 class="text-xs text-ink-faint">{{ t('settings.telegram.ignoredLately') }}</h4>
