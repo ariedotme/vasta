@@ -334,6 +334,8 @@ export class CaptureService {
 
   private async mediaObject(spaceId: Id, input: Omit<FileInput, 'channel' | 'spaceId'>) {
     if (!input.data?.byteLength) throw new CaptureError('file is empty')
+    // Before the file is stored: the object would be refused anyway (contributors.ts).
+    this.store.refuseContributor(spaceId, 'upload files')
     const stored = await this.media.put(input.data, input.name, input.mimeType)
     const kind = mediaKind(input.mimeType, input.name)
     const size = kind === 'image' ? imageSize(input.data) : undefined

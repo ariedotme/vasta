@@ -7,7 +7,7 @@ A space can have one member (a private space) or several (a shared one, e.g. "Ho
 | Table | What it holds |
 |-------|---------------|
 | `users` | username (unique, case-insensitive), display name, scrypt password hash, optional time zone, capture space and Telegram user id |
-| `space_members` | `(space, user, role)`; role `owner` or `editor` |
+| `space_members` | `(space, user, role)`; role `owner`, `editor` or `contributor` |
 | `sessions` | browser logins (SHA-256 of the cookie secret, user agent, created, last seen, expiry) |
 | `login_failures` | failed logins per username, for the throttle |
 | `api_tokens` | bearer tokens for capture channels and scripts (SHA-256 of the secret, scope) |
@@ -15,6 +15,22 @@ A space can have one member (a private space) or several (a shared one, e.g. "Ho
 Roles: both can change everything in the space, including its name and icon. Only owners add and
 remove members or change roles (the server answers `403` to editors); anyone may leave a space,
 and a space always keeps at least one owner. Owners can delete a space (see below).
+
+### Contributors
+
+A contributor reads everything in the space and comments, and changes only the properties a type
+opens to contributors: `contributors: 'edit'` on a property lets them change it on every object,
+`'assigned'` only on objects where they are a value of one of the type's person properties (the
+task's Assignee) before the write. Everything else is refused, deny by default: creating objects,
+the title, text, tags, cover and other fields, moving to and from the trash, templates, types and
+their views, the space and its sidebar, calendar subscriptions and uploads.
+
+The check lives in the server's store (`Store.checkContributor`, `core/src/contributors.ts`), next to
+the one that keeps comments their authors', so it covers every way a write arrives: a device's sync
+push (the change is refused, the others in the push still apply), the HTTP API (`403`), an MCP
+token (the tool answers with the error), captures and Telegram ("Not saved: …"). Writes the server
+makes on its own, and a contributor's writes in spaces where they have another role, are not held
+back. The app does not yet hide what contributors cannot change.
 
 ## In the app: Settings
 
@@ -108,7 +124,7 @@ pnpm vasta user remove <username>                       # refused while they are
 pnpm vasta space list                                   # ids, names, members
 pnpm vasta space create "Home" --owner arie
 pnpm vasta space rename "Home" Casa
-pnpm vasta space share "Home" ana [--role editor|owner]
+pnpm vasta space share "Home" ana [--role editor|owner|contributor]
 pnpm vasta space share --all tester --role owner        # every space (test copies)
 pnpm vasta space unshare "Home" ana
 

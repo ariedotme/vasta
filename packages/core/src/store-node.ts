@@ -150,6 +150,11 @@ export class NodeStore extends Store {
     })
   }
 
+  protected override actorRole(spaceId: Id): SpaceRole | undefined {
+    const actor = this.actor?.()
+    return actor ? this.memberRole(spaceId, actor) : undefined
+  }
+
   memberRole(spaceId: Id, userId: Id): SpaceRole | undefined {
     const row = this.db
       .prepare('SELECT m.role FROM space_members m JOIN spaces s ON s.id = m.space_id WHERE m.space_id = ? AND m.user_id = ? AND s.deleted_at IS NULL')

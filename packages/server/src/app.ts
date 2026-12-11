@@ -153,6 +153,9 @@ async function readUpload(c: Context) {
   }
 }
 
+/** A role named in a request body. */
+const roleOf = (value: unknown): SpaceRole | undefined => (value === 'owner' || value === 'editor' || value === 'contributor' ? value : undefined)
+
 /** Version of the tools the MCP endpoint offers (docs/agents.md). */
 const MCP_VERSION = '1.0.0'
 
@@ -275,7 +278,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   })
   authApi.post('/invites', appAuth, async (c) => {
     const body = await c.req.json<{ spaceId?: unknown; role?: unknown }>().catch(() => ({}) as { spaceId?: unknown; role?: unknown })
-    const role = body.role === 'owner' ? 'owner' : 'editor'
+    const role = roleOf(body.role) ?? 'editor'
     try {
       return c.json(users.createInvite(c.get('auth').user.id, { ...(typeof body.spaceId === 'string' && body.spaceId ? { spaceId: body.spaceId, role } : {}) }), 201)
     } catch (error) {
@@ -821,7 +824,6 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
       return c.json(store.getSpace(space.id))
     })
   )
-  const roleOf = (value: unknown): SpaceRole | undefined => (value === 'owner' || value === 'editor' ? value : undefined)
 
   api.get('/spaces/:id/members', (c) => c.json(memberList(c.req.param('id'))))
 
@@ -837,7 +839,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     accountChange(c, async () => {
       const body = await c.req.json<{ role?: string }>().catch(() => ({}) as { role?: string })
       const role = roleOf(body.role)
-      if (!role) return c.json({ error: 'role is owner or editor' }, 400)
+      if (!role) return c.json({ error: 'role is owner, editor or contributor' }, 400)
       users.setRole(c.req.param('id'), c.req.param('userId'), role)
       return c.json(memberList(c.req.param('id')))
     })

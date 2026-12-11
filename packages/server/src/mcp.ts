@@ -4,7 +4,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
-import { COLOR_NAMES } from '@vasta/core'
+import { COLOR_NAMES, WriteRefused } from '@vasta/core'
 import { AGENT_PROPERTY_KINDS, AgentError, type AgentReminderInput, type AgentTools } from './agent.ts'
 import { NAG_CHANNELS } from './insistent.ts'
 import { ICON_HELP } from './icons.ts'
@@ -56,7 +56,8 @@ async function run(work: () => unknown): Promise<Result> {
     const value = await work()
     return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] }
   } catch (error) {
-    if (error instanceof AgentError) return { content: [{ type: 'text', text: error.message }], isError: true }
+    // WriteRefused: the store's refusal (another's comment, a contributor's write, contributors.ts).
+    if (error instanceof AgentError || error instanceof WriteRefused) return { content: [{ type: 'text', text: error.message }], isError: true }
     throw error
   }
 }
