@@ -119,8 +119,12 @@ export interface Person {
   name: string
 }
 
-/** Owners can share the space with others (and later delete it); editors can change everything in it. */
-export type SpaceRole = 'owner' | 'editor'
+/**
+ * Owners can share the space with others (and later delete it); editors can change everything in
+ * it; contributors read everything, comment, and change only the properties a type opens to them
+ * (PropertyDef.contributors, contributors.ts).
+ */
+export type SpaceRole = 'owner' | 'editor' | 'contributor'
 
 export interface SpaceMember {
   spaceId: Id
@@ -215,7 +219,15 @@ interface PropertyDefBase {
   hideWhenEmpty?: boolean
   /** Every object of the type must have a value (agents.ts): agent and API writes without one are refused, the app warns. */
   required?: boolean
+  /**
+   * Contributors (SpaceRole) may change it: on every object (`edit`), or only on objects one of
+   * whose person properties holds them, an assignee (`assigned`). Unset: only owners and editors.
+   */
+  contributors?: ContributorAccess
 }
+
+/** What contributors may do with a property (PropertyDef.contributors). */
+export type ContributorAccess = 'edit' | 'assigned'
 
 export interface TextPropertyDef extends PropertyDefBase { kind: 'text' }
 /** A rich text field. Its content lives in ObjectRecord.content[id]. Most types have one, the body. */

@@ -12,7 +12,7 @@
 //   /id              your user id and this chat's id
 //   /link <code>     link this Telegram account to the Vasta user who got the code in settings
 //                    (also sent by the t.me/<bot>?start=link-<code> deep link)
-import type { DocMark } from '@vasta/core'
+import { WriteRefused, type DocMark } from '@vasta/core'
 import type { NodeStore } from '@vasta/core/node'
 import { runAs } from './actor.ts'
 import { AccountError, type AccountService } from './accounts.ts'
@@ -306,7 +306,8 @@ export class TelegramBot {
     try {
       await (capture.actor ? runAs(capture.actor, () => this.route(message, capture)) : this.route(message, capture))
     } catch (error) {
-      if (!(error instanceof CaptureError)) throw error
+      // WriteRefused: the sender is a contributor of the space (contributors.ts).
+      if (!(error instanceof CaptureError || error instanceof WriteRefused)) throw error
       await this.reply(message, `Not saved: ${error.message}`)
     }
   }

@@ -6,6 +6,7 @@ import { contentOfText } from './board.ts'
 import { ACTIVITY_MERGE_MS, DEFAULT_ACTIVITY_RETENTION_DAYS, activityChanges, type ActivityEntry } from './activity.ts'
 import { blockIds, nodeAt, setBlockId } from './blocks.ts'
 import { WriteRefused, commentAuthorshipProblem } from './comments.ts'
+import { contributorWriteProblem } from './contributors.ts'
 import { CAPACITIES_TASK_STATUS, SOURCE_PROPERTY_ID, builtinTypeId } from './builtin-types.ts'
 import { docToPlainText, objectLinks, withoutQuoteHighlight } from './doc.ts'
 import type {
@@ -22,6 +23,7 @@ import type {
   ObjectSummary,
   ObjectType,
   Space,
+  SpaceRole,
 } from './model.ts'
 import { ADDED_COLUMNS, ADDED_INDEXES_SQL, SCHEMA_SQL, SCHEMA_VERSION } from './schema.ts'
 import { addDays } from './time.ts'
@@ -515,6 +517,7 @@ export class Store {
 
   /** Insert or update a space. Whether it is in the trash is set by setSpaceDeleted only. `clock`: see putObject. */
   putSpace(space: Space, clock?: FieldClock) {
+    this.refuseContributor(space.id, 'change the space or its sidebar')
     this.transaction(() => {
       const before = this.syncRow('spaces', space.id)
       const { deletedAt: _deletedAt, ...rest } = space as SyncRecords['spaces']
@@ -533,6 +536,7 @@ export class Store {
 
   /** `clock`: see putObject. */
   putType(type: ObjectType, clock?: FieldClock) {
+    this.refuseContributor(type.spaceId, 'change types or their views')
     this.transaction(() => {
       const stamp = this.syncStamp('types', type.spaceId, this.syncRow('types', type.id), type, clock)
       this.db
@@ -577,9 +581,10 @@ export class Store {
   putObject(object: ObjectRecord, clock?: FieldClock, text?: Y.Doc): ObjectRecord {
     return this.transaction(() => {
       const before = this.syncRow('objects', object.id)
-      const { content, ydoc } = this.textAfter(object.id, object.content, before?.record.content, text)
+      const { content, ydoc, changed: textChanged } = this.textAfter(object.id, object.content, before?.record.content, text)
       object = this.withAuthors({ ...object, content }, before?.record, !!ydoc)
       this.checkAuthorship(before?.record, object)
+      this.checkContributor(before?.record, object, textChanged)
       const stamp = this.syncStamp('objects', object.spaceId, before, object, clock)
       this.writeObjectRow(object, stamp)
       this.recordActivity(before?.record, object, JSON.parse(stamp.clock) as FieldClock)
@@ -634,6 +639,27 @@ export class Store {
     const actor = this.actor?.()
     if (!this.recordsActivity || !actor) return
     const problem = commentAuthorshipProblem(before, after, actor)
+    if (problem) throw new WriteRefused(problem)
+  }
+
+  /** The actor's role in a space, where the store knows its members (the server's); undefined elsewhere. */
+  protected actorRole(_spaceId: Id): SpaceRole | undefined {
+    return undefined
+  }
+
+  /** Refuse a write outside objects (types, the space, calendars, files) when the actor is a contributor there. */
+  refuseContributor(spaceId: Id, what: string) {
+    if (this.actorRole(spaceId) === 'contributor') throw new WriteRefused(`contributors cannot ${what}`)
+  }
+
+  /**
+   * A contributor's write (contributors.ts) is refused whole unless it changes only comments and
+   * the properties the type opens to them. `textChanged`: the write changes the rich text.
+   */
+  private checkContributor(before: ObjectRecord | undefined, after: ObjectRecord, textChanged: boolean) {
+    const actor = this.actor?.()
+    if (!actor || this.actorRole(before?.spaceId ?? after.spaceId) !== 'contributor') return
+    const problem = contributorWriteProblem(before, after, this.getType(before?.typeId ?? after.typeId), actor, textChanged)
     if (problem) throw new WriteRefused(problem)
   }
 
@@ -760,17 +786,20 @@ export class Store {
     this.db.prepare("DELETE FROM sync_tombstones WHERE kind = 'objects' AND id = ?").run(object.id)
   }
 
-  /** The rich text after a write, and the object's Y.Doc when the text changed (to save). */
+  /**
+   * The rich text after a write, and the object's Y.Doc when it is to be saved. `changed`: the
+   * writer changed the text (a Yjs update, or fields whose JSON differs), not only stored it.
+   */
   private textAfter(id: Id, content: ObjectRecord['content'], before: ObjectRecord['content'] | undefined, text?: Y.Doc) {
-    if (text) return { content: contentOfText(text), ydoc: text }
+    if (text) return { content: contentOfText(text), ydoc: text, changed: true }
     const next = normalizeContent(content)
     const fields = [...new Set([...Object.keys(next), ...Object.keys(before ?? {})])]
     const changed = fields.filter((field) => canonicalJson(next[field] ?? null) !== canonicalJson(before?.[field] ?? null))
     const hasText = !!this.db.prepare('SELECT 1 FROM object_docs WHERE object_id = ?').get(id)
-    if (hasText && !changed.length) return { content: next }
+    if (hasText && !changed.length) return { content: next, changed: false }
     const ydoc = (hasText && this.loadText(id)) || new Y.Doc()
     writeContent(ydoc, next as Record<string, JsonDoc>, undefined, hasText ? changed : undefined)
-    return { content: contentOfText(ydoc), ydoc }
+    return { content: contentOfText(ydoc), ydoc, changed: changed.length > 0 }
   }
 
   /** The Yjs document holding an object's rich text. */
@@ -1235,6 +1264,7 @@ export class Store {
   purgeObject(id: Id) {
     this.transaction(() => {
       const spaceId = this.objectSpaceId(id)
+      if (spaceId) this.refuseContributor(spaceId, 'delete objects for good')
       if (spaceId) this.tombstone('objects', id, spaceId)
       this.db.prepare('DELETE FROM links WHERE from_id = ?').run(id)
       this.dropSearchRow(id)
@@ -1249,6 +1279,8 @@ export class Store {
   /** Delete a type for good, with every object of it. */
   purgeType(id: Id) {
     this.transaction(() => {
+      const spaceId = this.getType(id)?.spaceId
+      if (spaceId) this.refuseContributor(spaceId, 'change types or their views')
       for (const row of this.db.prepare('SELECT id FROM objects WHERE type_id = ?').all(id) as Row[]) this.purgeObject(row.id as string)
       const type = this.getType(id)
       if (type) this.tombstone('types', id, type.spaceId)
@@ -1261,6 +1293,7 @@ export class Store {
    * trash of one space (`spaceId`, no cutoff). Returns how many of each went.
    */
   purgeTrash(options: { cutoff?: string; spaceId?: Id }): { types: number; objects: number } {
+    if (options.spaceId) this.refuseContributor(options.spaceId, 'empty the trash')
     const where = [options.cutoff ? 'deleted_at <= ?' : 'deleted_at IS NOT NULL', ...(options.spaceId ? ['space_id = ?'] : [])].join(' AND ')
     const params = [...(options.cutoff ? [options.cutoff] : []), ...(options.spaceId ? [options.spaceId] : [])]
     return this.transaction(() => {
@@ -1297,6 +1330,7 @@ export class Store {
    * keeps it (it never syncs). `clock`: see putObject.
    */
   putCalendarSource(source: CalendarSource, password?: string | null, clock?: FieldClock) {
+    this.refuseContributor(source.spaceId, 'change calendar subscriptions')
     this.transaction(() => {
       const stamp = this.syncStamp('calendar_sources', source.spaceId, this.syncRow('calendar_sources', source.id), source, clock)
       this.db
@@ -1315,6 +1349,7 @@ export class Store {
     this.transaction(() => {
       const source = this.getCalendarSource(id)
       if (!source) return
+      this.refuseContributor(source.spaceId, 'change calendar subscriptions')
       this.tombstone('calendar_sources', id, source.spaceId)
       this.db.prepare('DELETE FROM calendar_sources WHERE id = ?').run(id)
     })

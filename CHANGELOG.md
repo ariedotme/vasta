@@ -6,6 +6,17 @@ GitHub release page.
 
 ## Unreleased
 
+### Added
+
+- **Contributors: a role between editor and read-only.** Owners can add someone to a space as a
+  contributor (Settings › Space › Members, or `vasta space share --role contributor`).
+  Contributors see everything and comment, and change only the properties a type opens to them
+  (`contributors` on the property, set over the API for now), on every object or only where they
+  are the assignee. The server refuses everything else they try, from the app, a sync, the API,
+  an agent, a capture or Telegram: making or trashing objects, editing titles and text, tags,
+  covers, types, views, the space and its calendars, and uploads. The app does not yet hide what
+  they cannot change.
+
 ### Changed
 
 - **Calendar: show or hide each type.** The calendar remembers which dated object types you hide
