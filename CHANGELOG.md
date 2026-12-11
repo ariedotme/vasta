@@ -13,6 +13,7 @@ GitHub release page.
   folder, say); **Type’s color** goes back to its type's. It shows wherever the object's icon does:
   the sidebar, lists, cards, mentions, embeds, whiteboards, dashboards, the calendar, the breadcrumb
   and ⌘K. Objects an agent already colored through the MCP now show that color too.
+  ([#110](https://github.com/ariedotme/vasta/pull/110), @lugopt)
 
 ### Changed
 
