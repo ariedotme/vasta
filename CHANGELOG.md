@@ -15,7 +15,7 @@ GitHub release page.
   are the assignee. The server refuses everything else they try, from the app, a sync, the API,
   an agent, a capture or Telegram: making or trashing objects, editing titles and text, tags,
   covers, types, views, the space and its calendars, and uploads. The app does not yet hide what
-  they cannot change.
+  they cannot change. ([#108](https://github.com/ariedotme/vasta/pull/108), @lugopt)
 
 ### Changed
 
