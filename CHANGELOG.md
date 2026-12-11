@@ -6,6 +6,14 @@ GitHub release page.
 
 ## Unreleased
 
+### Added
+
+- **An icon color for each object** ([#92](https://github.com/ariedotme/vasta/issues/92)). Next to
+  the icon picker, **Icon color** gives one object's icon a color of its own (a red client's
+  folder, say); **Type’s color** goes back to its type's. It shows wherever the object's icon does:
+  the sidebar, lists, cards, mentions, embeds, whiteboards, dashboards, the calendar, the breadcrumb
+  and ⌘K. Objects an agent already colored through the MCP now show that color too.
+
 ### Changed
 
 - **Calendar: show or hide each type.** The calendar remembers which dated object types you hide

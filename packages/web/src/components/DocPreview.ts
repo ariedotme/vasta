@@ -6,13 +6,13 @@ import type { DocMark, DocNode } from '@vasta/core'
 import { isAllowedLink } from '@vasta/editor-schema/links'
 import { displayTitle } from '../lib/format.ts'
 import { imageOf } from '../lib/media.ts'
-import { iconTextClasses } from '../lib/colors.ts'
 import { summaryOf, typesById } from '../lib/state.ts'
 import { MERMAID } from '../lib/mermaid.ts'
 import AppIcon from './AppIcon.vue'
 import MermaidDiagram from './MermaidDiagram.vue'
 import ObjectChip from './ObjectChip.vue'
 import ObjectLink from './ObjectLink.vue'
+import { objectIconClass } from '../lib/tags.ts'
 
 const safeHref = (href: string) => (isAllowedLink(href) ? href : undefined)
 
@@ -50,7 +50,7 @@ function embed(objectId: string): VNode {
     image
       ? h('img', { src: image, alt: '', loading: 'lazy', class: 'h-10 w-14 shrink-0 rounded object-cover' })
       : h('span', { class: 'grid h-8 w-8 shrink-0 place-items-center rounded bg-hover' }, [
-          h(AppIcon, { icon: summary?.icon ?? type?.icon, fallback: 'ph:file-text', class: type?.color ? iconTextClasses[type.color] : 'text-ink-soft' }),
+          h(AppIcon, { icon: summary?.icon ?? type?.icon, fallback: 'ph:file-text', class: objectIconClass(summary, type) }),
         ]),
     h('span', { class: 'min-w-0' }, [
       h('span', { class: 'block truncate text-sm font-medium' }, title),

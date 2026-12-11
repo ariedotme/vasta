@@ -648,6 +648,8 @@ export const es: Messages = {
   'object.colorFrom': 'De {name}',
   'object.colorParent': 'Usar el color de la etiqueta superior',
   'object.colorDefault': 'Usar el color predeterminado',
+  'object.iconColor': 'Color del icono',
+  'object.typeColor': 'Color del tipo',
   'object.parentTag': 'Etiqueta superior',
   'object.change': 'Cambiar',
   'object.none': 'Ninguna',

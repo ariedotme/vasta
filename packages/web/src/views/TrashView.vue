@@ -4,7 +4,7 @@
 // for good 30 days after it was deleted. Owners also find their deleted spaces here.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { Icon, Id, ObjectType, Space } from '@vasta/core'
+import type { ColorName, Icon, Id, ObjectType, Space } from '@vasta/core'
 import AppIcon from '../components/AppIcon.vue'
 import { deleteForeverFlow, restoreObjectFlow, restoreTypeFlow } from '../lib/actions.ts'
 import { api, type Trash } from '../lib/api.ts'
@@ -15,6 +15,7 @@ import { t, tc, typeName, typePluralName } from '../lib/i18n.ts'
 import { confirmDialog, openContextMenu } from '../lib/overlays.ts'
 import { lastError, loadWorkspace, notice, refreshCounts, typesById, workspace } from '../lib/state.ts'
 import { openObject } from '../lib/open.ts'
+import { objectColor } from '../lib/tags.ts'
 
 const router = useRouter()
 const trash = ref<Trash>({ types: [], objects: [] })
@@ -28,6 +29,8 @@ interface Entry {
   icon?: Icon
   fallback: string
   type?: ObjectType
+  /** The icon's color: a type's, or an object's own else its type's (objectColor). */
+  color?: ColorName
   detail: string
   deletedAt: string
 }
@@ -44,6 +47,7 @@ const entries = computed<Entry[]>(() =>
       ...(type.icon ? { icon: type.icon } : {}),
       fallback: 'ph:cube',
       type,
+      ...(type.color ? { color: type.color } : {}),
       detail: type.objectCount ? tc(type.objectCount, 'trash.typeWithObjects.one', 'trash.typeWithObjects.other') : t('common.type'),
       deletedAt: type.deletedAt,
     })),
@@ -56,6 +60,7 @@ const entries = computed<Entry[]>(() =>
         ...(o.icon ?? type?.icon ? { icon: (o.icon ?? type?.icon)! } : {}),
         fallback: 'ph:file-text',
         ...(type ? { type } : {}),
+        ...(objectColor(o, type) ? { color: objectColor(o, type)! } : {}),
         detail: typeName(type),
         deletedAt: o.deletedAt!,
       }
@@ -218,7 +223,7 @@ function remaining(deletedAt: string) {
           @click="open(entry)"
         >
           <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-hover">
-            <AppIcon :icon="entry.icon" :fallback="entry.fallback" :size="18" :class="entry.type?.color ? iconTextClasses[entry.type.color] : 'text-ink-soft'" />
+            <AppIcon :icon="entry.icon" :fallback="entry.fallback" :size="18" :class="entry.color ? iconTextClasses[entry.color] : 'text-ink-soft'" />
           </span>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-sm font-medium">{{ entry.title }}</span>

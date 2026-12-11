@@ -2,10 +2,10 @@
 import { ref, watch } from 'vue'
 import type { BlockInfo, ObjectSummary } from '@vasta/core'
 import AppIcon from '../components/AppIcon.vue'
-import { iconTextClasses } from '../lib/colors.ts'
 import { displayTitle } from '../lib/format.ts'
 import { t, typeName } from '../lib/i18n.ts'
 import { typesById } from '../lib/state.ts'
+import { objectIconClass } from '../lib/tags.ts'
 
 // `drill` is Tab on an object: "@Title#", to list its blocks.
 export type MentionItem =
@@ -48,7 +48,7 @@ defineExpose({ onKeyDown })
         <AppIcon
           :icon="item.object.icon ?? typesById.get(item.object.typeId)?.icon"
           fallback="ph:file-text"
-          :class="typesById.get(item.object.typeId)?.color ? iconTextClasses[typesById.get(item.object.typeId)!.color!] : 'text-ink-soft'"
+          :class="objectIconClass(item.object, typesById.get(item.object.typeId))"
         />
         <span class="min-w-0 flex-1 truncate">{{ displayTitle(item.object, typesById.get(item.object.typeId)) }}</span>
         <span class="shrink-0 text-xs text-ink-faint">{{ typesById.get(item.object.typeId) ? typeName(typesById.get(item.object.typeId)!) : '' }}</span>
@@ -57,7 +57,7 @@ defineExpose({ onKeyDown })
         <AppIcon
           :icon="item.object.icon ?? typesById.get(item.object.typeId)?.icon"
           fallback="ph:file-text"
-          :class="typesById.get(item.object.typeId)?.color ? iconTextClasses[typesById.get(item.object.typeId)!.color!] : 'text-ink-soft'"
+          :class="objectIconClass(item.object, typesById.get(item.object.typeId))"
         />
         <span class="min-w-0 flex-1 truncate">{{ displayTitle(item.object, typesById.get(item.object.typeId)) }}</span>
         <span class="shrink-0 text-xs text-ink-faint">{{ typesById.get(item.object.typeId) ? typeName(typesById.get(item.object.typeId)!) : '' }}</span>

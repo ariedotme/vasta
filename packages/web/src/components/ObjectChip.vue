@@ -4,11 +4,11 @@
 // opens where the view opens things (VIEW_OPENS), elsewhere the object's page.
 import { computed } from 'vue'
 import type { Id } from '@vasta/core'
-import { chip, iconTextClasses } from '../lib/colors.ts'
+import { chip } from '../lib/colors.ts'
 import { displayTitle } from '../lib/format.ts'
 import { t } from '../lib/i18n.ts'
 import { summaryOf, typesById } from '../lib/state.ts'
-import { tagAncestors, tagColor } from '../lib/tags.ts'
+import { objectIconClass, tagAncestors, tagColor } from '../lib/tags.ts'
 import AppIcon from './AppIcon.vue'
 import ObjectLink from './ObjectLink.vue'
 
@@ -33,7 +33,7 @@ const title = computed(() => (summary.value?.title.trim() && isTag.value ? summa
         :icon="summary?.icon ?? (isTag ? undefined : type?.icon)"
         :fallback="isTag ? undefined : 'ph:file-text'"
         :size="14"
-        :class="!isTag && type?.color ? iconTextClasses[type.color] : ''"
+        :class="isTag ? '' : objectIconClass(summary, type, '')"
       />
       <span class="truncate"><span v-if="parents.length" class="opacity-60">{{ parents.map((p) => p.title).join('/') }}/</span>{{ title }}</span>
     </ObjectLink>
