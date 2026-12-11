@@ -14,7 +14,7 @@ GitHub release page.
   built-in field, Done, is true when an object's status is in the done category, and `countif()`
   counts the values equal to one, so a project's progress reads
   `countif({Tasks.Done}, true) / count({Tasks})`. Sorting and filtering by such a formula work as
-  with any other.
+  with any other. ([#107](https://github.com/ariedotme/vasta/pull/107), @lugopt)
 
 ### Changed
 
