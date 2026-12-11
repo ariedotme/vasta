@@ -146,7 +146,7 @@ async function copy() {
           <li v-for="open in accounts.invites" :key="open.id" class="flex items-center gap-3 px-3 py-2 text-sm">
             <AppIcon fallback="ph:link" class="shrink-0 text-ink-faint" />
             <div class="min-w-0 flex-1 truncate">
-              {{ open.spaceName ? t('settings.server.joinsAs', { space: open.spaceName, role: t(open.role === 'owner' ? 'settings.space.role.owner' : 'settings.space.role.editor').toLowerCase() }) : t('settings.server.noSharedSpace') }}
+              {{ open.spaceName ? t('settings.server.joinsAs', { space: open.spaceName, role: t(`settings.space.role.${open.role ?? 'editor'}`).toLowerCase() }) : t('settings.server.noSharedSpace') }}
               <span class="text-xs text-ink-faint">{{ t('settings.server.madeWhen', { when: formatRelative(open.createdAt) }) }}</span>
             </div>
             <button class="rounded-md p-1.5 text-ink-faint hover:bg-hover hover:text-ink" :title="t('settings.revoke')" @click="revoke(open.id)"><AppIcon fallback="ph:trash" :size="14" /></button>
