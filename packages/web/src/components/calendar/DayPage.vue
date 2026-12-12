@@ -9,6 +9,7 @@ import { displayTitle } from '../../lib/format.ts'
 import { formatLocale, t, typeName } from '../../lib/i18n.ts'
 import { systemType, typesById } from '../../lib/state.ts'
 import { pageWidthClass } from '../../lib/page-width.ts'
+import { objectColor } from '../../lib/tags.ts'
 import { templatesOf } from '../../lib/templates.ts'
 import ObjectPage from '../../views/ObjectPage.vue'
 import AppIcon from '../AppIcon.vue'
@@ -115,7 +116,7 @@ const heading = 'flex items-center gap-2 text-sm font-semibold text-ink-soft'
     <section v-if="created.length" class="mt-10">
       <h2 :class="heading" class="mb-2"><AppIcon fallback="ph:sparkle" /> {{ t('calendar.day.createdOnDay') }} <span class="font-normal text-ink-faint">{{ created.length }}</span></h2>
       <ObjectLink v-for="object in created" :key="object.id" :id="object.id" class="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-hover">
-        <TypeIcon :icon="object.icon ?? typesById.get(object.typeId)?.icon" fallback="ph:file-text" :color="typesById.get(object.typeId)?.color" />
+        <TypeIcon :icon="object.icon ?? typesById.get(object.typeId)?.icon" fallback="ph:file-text" :color="objectColor(object, typesById.get(object.typeId))" />
         <span class="min-w-0 flex-1 truncate">{{ displayTitle(object, typesById.get(object.typeId)) }}</span>
         <span class="shrink-0 text-xs text-ink-faint">{{ typesById.get(object.typeId) ? typeName(typesById.get(object.typeId)!) : '' }}</span>
       </ObjectLink>

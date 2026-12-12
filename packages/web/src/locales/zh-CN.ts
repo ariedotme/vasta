@@ -648,6 +648,8 @@ export const zhCN: Messages = {
   'object.colorFrom': '继承自 {name}',
   'object.colorParent': '沿用父标签颜色',
   'object.colorDefault': '使用默认颜色',
+  'object.iconColor': '图标颜色',
+  'object.typeColor': '类型的颜色',
   'object.parentTag': '父标签',
   'object.change': '更改',
   'object.none': '无',

@@ -33,6 +33,7 @@ import { displayTitle } from '../../lib/format.ts'
 import { t, typeName } from '../../lib/i18n.ts'
 import { meId, sharedSpace } from '../../lib/people.ts'
 import { lastError, primeSummaries, systemType, typesById, workspace } from '../../lib/state.ts'
+import { objectColor } from '../../lib/tags.ts'
 import AppIcon from '../AppIcon.vue'
 import ObjectLink from '../ObjectLink.vue'
 import PopoverMenu from '../PopoverMenu.vue'
@@ -300,7 +301,7 @@ function startDrag(event: PointerEvent, item: ObjectSummary) {
     objectId: item.id,
     field: field.id,
     title: displayTitle(item, type),
-    color: type.color,
+    color: objectColor(item, type),
     icon: item.icon ?? type.icon,
     fallbackIcon: type.system === 'task' ? 'ph:check-circle' : 'ph:cube',
     currentDate,
@@ -428,7 +429,7 @@ onMounted(() => void load())
             >
               <AppIcon :fallback="isObjectDone(item, typesById.get(item.typeId)) ? 'ph:check-circle-fill' : 'ph:circle'" :size="15" />
             </button>
-            <TypeIcon v-else class="mt-0.5 shrink-0" :icon="item.icon ?? typesById.get(item.typeId)?.icon" :color="typesById.get(item.typeId)?.color" :size="14" />
+            <TypeIcon v-else class="mt-0.5 shrink-0" :icon="item.icon ?? typesById.get(item.typeId)?.icon" :color="objectColor(item, typesById.get(item.typeId))" :size="14" />
 
             <div class="min-w-0 flex-1">
               <ObjectLink
@@ -506,7 +507,7 @@ onMounted(() => void load())
             >
               <AppIcon :fallback="isObjectDone(item, typesById.get(item.typeId)) ? 'ph:check-circle-fill' : 'ph:circle'" :size="15" />
             </button>
-            <TypeIcon v-else class="mt-0.5 shrink-0" :icon="item.icon ?? typesById.get(item.typeId)?.icon" :color="typesById.get(item.typeId)?.color" :size="14" />
+            <TypeIcon v-else class="mt-0.5 shrink-0" :icon="item.icon ?? typesById.get(item.typeId)?.icon" :color="objectColor(item, typesById.get(item.typeId))" :size="14" />
 
             <div class="min-w-0 flex-1">
               <ObjectLink
@@ -587,7 +588,7 @@ onMounted(() => void load())
             >
               <AppIcon :fallback="isObjectDone(item, typesById.get(item.typeId)) ? 'ph:check-circle-fill' : 'ph:circle'" :size="15" />
             </button>
-            <TypeIcon v-else class="mt-0.5 shrink-0" :icon="item.icon ?? typesById.get(item.typeId)?.icon" :color="typesById.get(item.typeId)?.color" :size="14" />
+            <TypeIcon v-else class="mt-0.5 shrink-0" :icon="item.icon ?? typesById.get(item.typeId)?.icon" :color="objectColor(item, typesById.get(item.typeId))" :size="14" />
 
             <div class="min-w-0 flex-1">
               <ObjectLink

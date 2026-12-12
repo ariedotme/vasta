@@ -648,6 +648,8 @@ export const ja: Messages = {
   'object.colorFrom': '「{name}」から継承',
   'object.colorParent': '親タグの色を引き継ぐ',
   'object.colorDefault': 'デフォルトの色を使う',
+  'object.iconColor': 'アイコンの色',
+  'object.typeColor': 'タイプの色',
   'object.parentTag': '親タグ',
   'object.change': '変更',
   'object.none': 'なし',
