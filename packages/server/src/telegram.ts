@@ -12,6 +12,8 @@
 //   /id              your user id and this chat's id
 //   /link <code>     link this Telegram account to the Vasta user who got the code in settings
 //                    (also sent by the t.me/<bot>?start=link-<code> deep link)
+//   /space <name>    in a group, or a forum topic of it: what members of that space send here is
+//                    captured into it (channels.ts keeps the links; /space alone says where it goes)
 import type { DocMark } from '@vasta/core'
 import type { NodeStore } from '@vasta/core/node'
 import { runAs } from './actor.ts'
@@ -51,15 +53,19 @@ export interface TelegramMessage {
   audio?: TelegramFile
   video?: TelegramFile
   video_note?: TelegramFile
-  /** The message this one replies to. */
-  reply_to_message?: { message_id: number }
+  /** The message this one replies to; in a forum topic, the topic's first message when it replies to none. */
+  reply_to_message?: { message_id: number; forum_topic_created?: { name: string } }
+  /** The topic (or reply thread) of a supergroup the message is in. */
+  message_thread_id?: number
+  /** The message is in a forum topic (not the General one), so `message_thread_id` names that topic. */
+  is_topic_message?: boolean
 }
 
 /** A button of an inline keyboard pressed. */
 export interface TelegramCallback {
   id: string
   from: { id: number }
-  message?: { message_id: number; chat: { id: number } }
+  message?: { message_id: number; chat: { id: number }; message_thread_id?: number }
   data?: string
 }
 
@@ -84,12 +90,25 @@ export interface TelegramSender {
   chatId: number
   /** The chat's title or the person's name, to show in Settings when the chat is not allowed. */
   chatTitle?: string
+  /** The forum topic the message is in. */
+  threadId?: number
+  /** That topic's name, when the message says it. */
+  topicTitle?: string
+  /** A private chat with the bot (links to spaces are for groups). */
+  private?: boolean
+}
+
+/** A sender who may not capture where they wrote: what the bot replies. */
+export interface TelegramRefusal {
+  refused: string
 }
 
 export interface TelegramBotOptions {
   token: string
-  /** The capture service of the user a message belongs to; undefined ignores the message. */
-  captureFor: (sender: TelegramSender) => CaptureService | undefined
+  /** The capture service of the user a message belongs to (in the space its chat or topic is linked to); undefined ignores the message. */
+  captureFor: (sender: TelegramSender) => CaptureService | TelegramRefusal | undefined
+  /** `/space <name>`: link the chat or topic to one of the sender's spaces ("none" unlinks; empty says where it goes). The reply; undefined ignores the message. */
+  space?: (sender: TelegramSender, name: string) => string | undefined
   /** Link the sender to the Vasta user holding `code`; returns the reply. */
   link?: (code: string, telegramUserId: number) => string
   /** While true, the bot replies to every message with the sender's ids and saves nothing. */
@@ -118,17 +137,67 @@ export function telegramAccess(options: { store: NodeStore; accounts: AccountSer
   channels.seedAllowedChats(options.allowedChatIds ?? [])
   const legacyUsers = options.allowedUserIds ?? []
   const now = options.now ?? (() => new Date().toISOString())
+  /** The Vasta user a sender captures as, in a chat the bot listens in; undefined ignores the message. */
+  const senderUser = ({ userId, chatId, chatTitle }: TelegramSender) => {
+    const chats = channels.allowedChats().map((c) => c.id)
+    if (chats.length && !chats.includes(chatId)) {
+      channels.noteIgnoredChat({ id: chatId, ...(chatTitle ? { title: chatTitle } : {}) }, now())
+      return undefined
+    }
+    const linked = userId === undefined ? undefined : store.findUserByTelegram(userId)
+    const legacy = userId !== undefined && legacyUsers.includes(userId)
+    return linked ?? (legacy ? store.listUsers()[0] : undefined)
+  }
+  /** The space a group or one of its topics is linked to (a deleted space counts as none). */
+  const linkedSpace = (sender: TelegramSender) => {
+    if (sender.private) return undefined
+    const id = channels.linkedSpace(sender.chatId, sender.threadId)
+    return id ? store.getSpace(id) : undefined
+  }
+  const where = (sender: TelegramSender) => (sender.threadId === undefined ? 'this chat' : 'this topic')
+  const Where = (sender: TelegramSender) => (sender.threadId === undefined ? 'This chat' : 'This topic')
   return {
-    captureFor({ userId, chatId, chatTitle }: TelegramSender): CaptureService | undefined {
-      const chats = channels.allowedChats().map((c) => c.id)
-      if (chats.length && !chats.includes(chatId)) {
-        channels.noteIgnoredChat({ id: chatId, ...(chatTitle ? { title: chatTitle } : {}) }, now())
-        return undefined
+    captureFor(sender: TelegramSender): CaptureService | TelegramRefusal | undefined {
+      const user = senderUser(sender)
+      if (!user) return undefined
+      const space = linkedSpace(sender)
+      if (!space) return accounts.captureFor(user)
+      // Only the space's members capture into it; nobody else's message lands anywhere.
+      if (!accounts.canUse(user.id, space.id)) return { refused: `Not saved: ${where(sender)} goes to a space you don't have access to.` }
+      return accounts.captureFor(user).scoped({ defaultSpaceId: space.id })
+    },
+    space(sender: TelegramSender, name: string): string | undefined {
+      if (sender.private) return 'In a private chat, what you send goes to your capture space (Settings › Account). Send /space <name> in a group, or in one of its topics, to link it to a space.'
+      const user = senderUser(sender)
+      if (!user) return undefined
+      if (!channels.allowedChats().some((c) => c.id === sender.chatId)) {
+        return `First add this chat to the bot's chats in Vasta (Settings › Telegram, chat id ${sender.chatId}), then send /space again.`
       }
-      const linked = userId === undefined ? undefined : store.findUserByTelegram(userId)
-      const legacy = userId !== undefined && legacyUsers.includes(userId)
-      const user = linked ?? (legacy ? store.listUsers()[0] : undefined)
-      return user && accounts.captureFor(user)
+      const current = linkedSpace(sender)
+      const currentName = current && (accounts.canUse(user.id, current.id) ? `“${current.name}”` : "a space you don't have access to")
+      const wanted = name.trim()
+      if (!wanted) {
+        return current
+          ? `What members of that space send in ${where(sender)} goes to ${currentName}.`
+          : `${Where(sender)} is not linked to a space: what each person sends goes to their own capture space. Send /space <name> to link it.`
+      }
+      const level = { ...(sender.chatTitle ? { chatTitle: sender.chatTitle } : {}), ...(sender.threadId !== undefined ? { threadId: sender.threadId } : {}), ...(sender.topicTitle ? { title: sender.topicTitle } : {}) }
+      // The link set at this level (the topic's own, or the chat's): only its space's members, or the
+      // server's first account, change it.
+      const chat = channels.allowedChats().find((c) => c.id === sender.chatId)
+      const ownId = sender.threadId === undefined ? chat?.spaceId : chat?.topics?.find((t) => t.threadId === sender.threadId)?.spaceId
+      const own = ownId ? store.getSpace(ownId) : undefined
+      if (own && !accounts.canUse(user.id, own.id) && !accounts.isServerAdmin(user.id)) return `Only members of the space ${where(sender)} goes to can change it.`
+      if (/^(none|off)$/i.test(wanted)) {
+        if (!ownId) return `${Where(sender)} has no link of its own to remove.`
+        channels.linkSpace(sender.chatId, { ...level, spaceId: null })
+        const fallback = linkedSpace(sender)
+        return `Unlinked. What people send in ${where(sender)} now goes to ${fallback ? `the chat's space${accounts.canUse(user.id, fallback.id) ? `, “${fallback.name}”` : ''}` : 'their own capture space'}.`
+      }
+      const space = store.listUserSpaces(user.id).find((s) => fold(s.name) === fold(wanted))
+      if (!space) return `You have no space called “${wanted}”.`
+      channels.linkSpace(sender.chatId, { ...level, spaceId: space.id })
+      return `Linked: what members of “${space.name}” send in ${where(sender)} now goes there. Messages from anyone else are not saved.`
     },
     link(code: string, telegramUserId: number): string {
       try {
@@ -142,6 +211,9 @@ export function telegramAccess(options: { store: NodeStore; accounts: AccountSer
     setupMode: () => !legacyUsers.length && !store.listUsers().some((u) => u.telegramUserId !== undefined),
   }
 }
+
+/** Case and accents ignored. */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
 /** A group's title, or the person's name in a private chat. */
 const chatName = (chat: TelegramMessage['chat']) => chat.title ?? ([chat.first_name, chat.last_name].filter(Boolean).join(' ') || (chat.username ? `@${chat.username}` : undefined))
@@ -158,7 +230,8 @@ const HELP = `Send me anything and it goes into today's daily note in Vasta.
 • Properties go in the first line as name:value — /task Buy coffee due:friday 3pm priority:high, /new Book Dune author:"Frank Herbert" rating:5. Dates: today, tomorrow, friday, 2026-10-25, with an optional time (3pm, 9:30). Use quotes for values with spaces.
 • /today — link to today's note
 • /id — your user id and this chat's id
-• /link <code> — link this Telegram account to your Vasta user (the code is in Vasta's settings)`
+• /link <code> — link this Telegram account to your Vasta user (the code is in Vasta's settings)
+• /space Acme — in a group or one of its topics: what members of the space Acme send there goes to Acme`
 
 /** "Saved: Task “Buy coffee”, due Fri 24 Oct, priority High", and what could not be read. */
 function savedReply(result: CaptureResult): string {
@@ -233,6 +306,7 @@ export class TelegramBot {
           { command: 'today', description: "Link to today's daily note" },
           { command: 'id', description: "Your user id and this chat's id" },
           { command: 'link', description: 'Link this account: /link <code from Vasta settings>' },
+          { command: 'space', description: 'Send this chat or topic to a space: /space <name>' },
           { command: 'help', description: 'What this bot does' },
         ],
       }, signal).catch(() => {})
@@ -297,17 +371,36 @@ export class TelegramBot {
       const answer = await this.options.nags.reply(message.from.id, message.reply_to_message.message_id, message.text)
       if (answer !== undefined) return this.reply(message, answer)
     }
-    const chatTitle = chatName(message.chat)
-    const capture = this.options.captureFor({ ...(message.from ? { userId: message.from.id } : {}), chatId: message.chat.id, ...(chatTitle ? { chatTitle } : {}) })
-    if (!capture) {
-      this.log.warn(`Telegram: ignored a message from user ${message.from?.id ?? 'unknown'} in chat ${message.chat.id} (not linked to a Vasta user, or a chat the bot does not listen in)`)
-      return
+    const sender = this.sender(message)
+    const ignored = () => this.log.warn(`Telegram: ignored a message from user ${message.from?.id ?? 'unknown'} in chat ${message.chat.id} (not linked to a Vasta user, or a chat the bot does not listen in)`)
+    const space = /^\/space(?:@\w+)?(?:\s+(.*))?$/is.exec(message.text?.trim() ?? '')
+    if (space && this.options.space) {
+      const answer = this.options.space(sender, space[1] ?? '')
+      return answer === undefined ? ignored() : this.reply(message, answer)
     }
+    const capture = this.options.captureFor(sender)
+    if (!capture) return ignored()
+    if ('refused' in capture) return this.reply(message, capture.refused)
     try {
       await (capture.actor ? runAs(capture.actor, () => this.route(message, capture)) : this.route(message, capture))
     } catch (error) {
       if (!(error instanceof CaptureError)) throw error
       await this.reply(message, `Not saved: ${error.message}`)
+    }
+  }
+
+  /** Who wrote, where: the chat, and the forum topic when the message is in one. */
+  private sender(message: TelegramMessage): TelegramSender {
+    const chatTitle = chatName(message.chat)
+    const threadId = message.is_topic_message ? message.message_thread_id : undefined
+    const topicTitle = threadId === undefined ? undefined : message.reply_to_message?.forum_topic_created?.name
+    return {
+      ...(message.from ? { userId: message.from.id } : {}),
+      chatId: message.chat.id,
+      ...(chatTitle ? { chatTitle } : {}),
+      ...(threadId !== undefined ? { threadId } : {}),
+      ...(topicTitle ? { topicTitle } : {}),
+      ...(message.chat.type === 'private' ? { private: true } : {}),
     }
   }
 
@@ -403,13 +496,13 @@ export class TelegramBot {
    * A message to a chat, as the bot (reminders: a linked user's private chat has their user id),
    * with buttons under it (callback data or links). Its message id.
    */
-  async send(chatId: number, text: string, extra: { buttons?: ({ text: string; data: string } | { text: string; url: string })[][]; forceReply?: boolean; silent?: boolean } = {}): Promise<number> {
+  async send(chatId: number, text: string, extra: { buttons?: ({ text: string; data: string } | { text: string; url: string })[][]; forceReply?: boolean; silent?: boolean; threadId?: number } = {}): Promise<number> {
     const markup = extra.forceReply
       ? { reply_markup: { force_reply: true, input_field_placeholder: 'One line' } }
       : extra.buttons?.length
         ? { reply_markup: { inline_keyboard: extra.buttons.map((row) => row.map((b) => ('data' in b ? { text: b.text, callback_data: b.data } : { text: b.text, url: b.url }))) } }
         : {}
-    const sent = await this.call<{ message_id: number }>('sendMessage', { chat_id: chatId, text, link_preview_options: { is_disabled: true }, ...(extra.silent ? { disable_notification: true } : {}), ...markup })
+    const sent = await this.call<{ message_id: number }>('sendMessage', { chat_id: chatId, ...(extra.threadId !== undefined ? { message_thread_id: extra.threadId } : {}), text, link_preview_options: { is_disabled: true }, ...(extra.silent ? { disable_notification: true } : {}), ...markup })
     return sent.message_id
   }
 
@@ -428,13 +521,15 @@ export class TelegramBot {
     const { text, askWhy } = await nags.callback(query.from.id, query.data)
     await this.call('answerCallbackQuery', { callback_query_id: query.id, ...(text ? { text } : {}) }).catch(() => {})
     if (askWhy && query.message) {
-      const id = await this.send(query.message.chat.id, 'Why not today? Reply with one line.', { forceReply: true })
+      const id = await this.send(query.message.chat.id, 'Why not today? Reply with one line.', { forceReply: true, ...(query.message.message_thread_id !== undefined ? { threadId: query.message.message_thread_id } : {}) })
       nags.askedWhy(query.from.id, askWhy, id, query.message.chat.id)
     }
   }
 
   private async reply(message: TelegramMessage, text: string) {
-    await this.call('sendMessage', { chat_id: message.chat.id, text, reply_parameters: { message_id: message.message_id }, link_preview_options: { is_disabled: true } })
+    // In a forum topic the reply stays in it, even if the message it answers is gone.
+    const thread = message.is_topic_message && message.message_thread_id !== undefined ? { message_thread_id: message.message_thread_id } : {}
+    await this.call('sendMessage', { chat_id: message.chat.id, ...thread, text, reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true }, link_preview_options: { is_disabled: true } })
   }
 
   /** A 👍 on the message says it was saved without adding noise to the chat. */

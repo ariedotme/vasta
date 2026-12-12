@@ -2183,6 +2183,12 @@ export const zhCN: Messages = {
   'settings.telegram.listenOnlyThis': '仅监听此聊天',
   'settings.telegram.chatIdHint': '在机器人监听的聊天中发送 /id 可查看其 ID；被忽略的聊天中有新消息时会出现在“近期忽略的聊天”中。',
   'settings.telegram.adminOnlyChats': '仅初始化此服务器的管理员账户可配置监听聊天。',
+  'settings.telegram.wholeChat': '整个聊天',
+  'settings.telegram.unlinkSpace': '取消关联',
+  'settings.telegram.renameTopic': '重命名话题',
+  'settings.telegram.topic': '话题 {id}',
+  'settings.telegram.otherSpace': '你未加入的空间',
+  'settings.telegram.spaceHint': '要把一个群组或其中的话题发送到某个空间，请由该空间的成员在那里发送 /space <名称>。只有该空间的成员能在那里收集。',
 
   'settings.tokens.description': '为每个渠道创建独立令牌，以便随时单独吊销而不影响其他工具。捕获的内容将存入你的默认捕获空间。',
   'settings.tokens.codexLabel': 'Codex（~/.codex/config.toml，并在环境变量中设置 VASTA_TOKEN）',

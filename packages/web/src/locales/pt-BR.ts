@@ -2183,6 +2183,12 @@ export const ptBR: Messages = {
   'settings.telegram.listenOnlyThis': 'Escutar só nesta conversa',
   'settings.telegram.chatIdHint': 'Envie /id para o bot em uma conversa que ele escuta para ver o ID; uma mensagem em uma conversa ignorada aparece em “Ignoradas recentemente”.',
   'settings.telegram.adminOnlyChats': 'A conta que configurou este servidor escolhe as conversas.',
+  'settings.telegram.wholeChat': 'Chat inteiro',
+  'settings.telegram.unlinkSpace': 'Desvincular',
+  'settings.telegram.renameTopic': 'Renomear tópico',
+  'settings.telegram.topic': 'Tópico {id}',
+  'settings.telegram.otherSpace': 'um espaço do qual você não é membro',
+  'settings.telegram.spaceHint': 'Para enviar um grupo, ou um dos seus tópicos, a um espaço, um membro desse espaço envia /space <nome> lá. Só os membros desse espaço capturam lá.',
 
   'settings.tokens.description': 'Cada canal recebe seu próprio token, para que você possa revogar um sem afetar os outros. Capturas vão para o seu espaço de captura.',
   'settings.tokens.codexLabel': 'Codex (~/.codex/config.toml, com VASTA_TOKEN no ambiente)',

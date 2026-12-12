@@ -62,6 +62,34 @@ kept in the database (`meta` keys `telegram.allowedChats` and `telegram.ignoredC
 `TELEGRAM_ALLOWED_CHAT_IDS` seeds it the first time and is ignored after that. API:
 `GET /api/auth/channels`, `PUT /api/auth/channels/telegram` with `{ allowedChats: [{ id, title? }] }`.
 
+**Spaces per chat or topic**: one bot can serve several spaces from one group, such as a forum
+group with a topic per company. In a chat on the list, a member of a space sends `/space Acme`:
+the whole chat (sent outside a topic, or in the General topic) or the forum topic it was sent in
+is linked to that space, matched by name among the sender's spaces, ignoring case and accents.
+
+- A topic's space wins over the chat's; with neither, each sender's capture space as before.
+  Private chats always go to the capture space.
+- Only members of the linked space capture there. Anyone else (linked to Vasta, but not a member)
+  gets "Not saved: this topic goes to a space you don't have access to", and nothing is saved
+  anywhere.
+- `/space` alone says where messages go; `/space none` removes the link at that level (the topic's
+  own, or the chat's). Only members of the linked space, or the server's first account, change or
+  remove a link.
+- The bot's replies, and the messages it sends on its own in a chat (such as "Why not today?"),
+  stay in the topic.
+- The Bot API cannot list a group's topics, which is why links are made from inside the topic. The
+  topic's name comes from the message that opened it, when Telegram includes it; Settings ›
+  Telegram shows the links under each chat, where the server's first account renames topics or
+  removes links (it cannot make new ones there).
+- In groups, Telegram only gives a bot commands and replies to it unless its privacy mode is off
+  (@BotFather › Bot Settings › Group Privacy) or it is an admin of the group; turn it off for
+  plain messages in the group to be captured.
+
+They are kept on the chat's entry in `telegram.allowedChats`:
+`{ id, title?, spaceId?, topics?: [{ threadId, title?, spaceId }] }` (`threadId` is Telegram's
+`message_thread_id`). A chat has to be on the list for `/space` to work there: with an empty list
+(any chat), adding the entry would limit the bot to that one chat.
+
 **Settings › Capture channels** shows which channels are on: the bot (and whether your account is
 linked and where it listens), your capture tokens (the API, the browser extension, Shortcuts), the
 desktop app's quick capture, and email (not there yet).
@@ -79,6 +107,7 @@ The bot long-polls Telegram, so the server needs no public address. What it unde
 | `/today` | link to today's note |
 | `/id` | your user id and the chat's id |
 | `/link <code>` | links this Telegram account to the Vasta user who got the code in Settings |
+| `/space Acme` | in a group: what members of Acme send in this chat, or this topic, goes to Acme (see [Spaces per chat or topic](#telegram)); `/space` alone says where it goes, `/space none` unlinks |
 
 ### Properties in the first line
 
