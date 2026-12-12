@@ -8,10 +8,10 @@ import { onChange } from '../../lib/events.ts'
 import { displayTitle } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
 import { imageOf } from '../../lib/media.ts'
-import { iconTextClasses } from '../../lib/colors.ts'
 import AppIcon from '../AppIcon.vue'
 import DocPreview from '../DocPreview.ts'
 import QueryResults from '../QueryResults.vue'
+import { objectIconClass } from '../../lib/tags.ts'
 
 const props = defineProps<{ object: ObjectSummary; type?: ObjectType; boardId: string }>()
 
@@ -34,7 +34,7 @@ onBeforeUnmount(stop)
 <template>
   <div class="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
     <div class="flex shrink-0 items-center gap-1.5 border-b border-line px-3 py-2 text-sm font-semibold">
-      <AppIcon :icon="object.icon ?? type?.icon" fallback="ph:file-text" :size="15" :class="type?.color ? iconTextClasses[type.color] : 'text-ink-soft'" />
+      <AppIcon :icon="object.icon ?? type?.icon" fallback="ph:file-text" :size="15" :class="objectIconClass(object, type)" />
       <span class="truncate">{{ displayTitle(object, type) }}</span>
     </div>
     <!-- The contents scroll with the wheel (the board pans once they reach an end). -->

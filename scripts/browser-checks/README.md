@@ -27,11 +27,13 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node quotes.mjs [chromium|webkit] [base]   # save a passage as a quote, open it from the highlight, delete it (MODE=json too)
     node handover.mjs [base]     # a second tab takes the replica over when the first closes
     node mail-links.mjs [base]   # link types: an Apple Mail message: link pasted into a captured item stays a link, is saved and shows in the Inbox, a bare message://… pasted is one link, Re:meeting typed stays text, a javascript: link (pasted or in a URL property) does not become a link (MODE=json too)
+    node file-drop.mjs [base]   # a file on the text embeds there; below the text and in the gutter it embeds at the end; an empty note becomes the file; the sidebar does not embed and stays on the note. On 5183, Settings refuses a file drag while the editor module is blocked
     node palette.mjs [chromium|webkit] [base]   # ⌘K: typing after an arrow pick puts the highlight back on the first row (Enter acts on it); Esc on suggestions leaves the line highlighted; a suggestion picked stays picked when a slow search lands, and a new list that lands late starts on its first row (MODE=json); reopening starts on the first row
     node typelink.mjs [chromium|webkit] [base]   # a /t/ link to a type of another space opens that space (page load and in-app); a missing, trashed or unshared type stays not found; MODE=json also: no "not found" while a slow lookup runs, and leaving before it ends does not switch spaces
     node capture.mjs [base]      # /Type in quick capture (embedded in today's note), a relation's values, ⌘K, the panel's bridge (MODE=json too)
     node toggles.mjs [base]      # Tab nests under the line above (a toggle), ⇧Tab takes it out, /Toggle on a written line (MODE=json too)
     node todo.mjs [chromium|webkit] [base]   # to-do checkboxes sit level with their item's first line (one line, wrapped, nested)
+    node icon-color.mjs [chromium|webkit] [base]   # an object's own icon color, picked next to the icon picker: the page, the type's list and ⌘K show it; Type's color takes it away
     node blockrefs.mjs [base]    # @Title#… mentions a block, @@ embeds one read-only; it follows edits; links open the block (MODE=json too)
     node channels.mjs [base]     # Settings › Capture channels and Telegram's chats (the bot's state faked)
     node inbox.mjs [base]        # Settings › Inbox: the word for reviewed items, fading, in the inbox and the daily note

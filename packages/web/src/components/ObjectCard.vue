@@ -7,7 +7,7 @@ import type { CardSettings, ObjectSummary, ObjectType, PropertyDef } from '@vast
 import { BLOCKED_PROPERTY_ID } from '@vasta/core'
 import { resolveCard, type CardVariant } from '../lib/cards.ts'
 import { imageOf } from '../lib/media.ts'
-import { chip, iconTextClasses } from '../lib/colors.ts'
+import { chip } from '../lib/colors.ts'
 import { displayTitle } from '../lib/format.ts'
 import { propName, t, typeName } from '../lib/i18n.ts'
 import { formulaValue } from '../lib/properties.ts'
@@ -15,6 +15,7 @@ import AppIcon from './AppIcon.vue'
 import ObjectChip from './ObjectChip.vue'
 import PropertyDisplay from './PropertyDisplay.vue'
 import ObjectLink from './ObjectLink.vue'
+import { objectIconClass } from '../lib/tags.ts'
 
 const props = defineProps<{
   object: ObjectSummary
@@ -104,7 +105,7 @@ const rows = computed<CardRow[]>(() => {
         <AppIcon :icon="type?.icon" fallback="ph:cube" :size="12" />{{ type ? typeName(type) : '' }}
       </span>
       <div class="flex items-start gap-1.5 font-semibold leading-snug">
-        <AppIcon v-if="object.icon" :icon="object.icon" :class="type?.color ? iconTextClasses[type.color] : ''" class="mt-0.5" />
+        <AppIcon v-if="object.icon" :icon="object.icon" :class="objectIconClass(object, type, '')" class="mt-0.5" />
         <span class="line-clamp-3">{{ displayTitle(object, type) }}</span>
         <span v-if="blocked" class="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-md bg-red-100 px-1.5 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-950 dark:text-red-300" :title="t('builtin.prop.blocked')">
           <AppIcon fallback="ph:flag-fill" :size="11" /> {{ t('builtin.prop.blocked') }}

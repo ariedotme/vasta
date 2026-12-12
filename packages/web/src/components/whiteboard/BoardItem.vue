@@ -9,9 +9,9 @@ import ObjectCard from '../ObjectCard.vue'
 import AppIcon from '../AppIcon.vue'
 import BoardCardEmbed from './BoardCardEmbed.vue'
 import BoardCardProperties from './BoardCardProperties.vue'
-import { iconTextClasses } from '../../lib/colors.ts'
 import { displayTitle } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
+import { objectIconClass } from '../../lib/tags.ts'
 
 const props = defineProps<{
   element: PlacedElement
@@ -122,7 +122,7 @@ function onInput(event: Event) {
     <template v-if="element.kind === 'card'">
       <template v-if="summary">
         <div v-if="element.view === 'compact'" class="pointer-events-none flex h-full items-center gap-2 overflow-hidden rounded-lg border border-line bg-surface px-3 shadow-sm">
-          <AppIcon :icon="summary.icon ?? type?.icon" fallback="ph:file-text" :class="type?.color ? iconTextClasses[type.color] : 'text-ink-soft'" />
+          <AppIcon :icon="summary.icon ?? type?.icon" fallback="ph:file-text" :class="objectIconClass(summary, type)" />
           <span class="truncate font-medium">{{ displayTitle(summary, type) }}</span>
         </div>
         <BoardCardEmbed v-else-if="element.view === 'embed'" :object="summary" :type="type" :board-id="boardId" class="pointer-events-none" />

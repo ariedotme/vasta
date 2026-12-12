@@ -8,6 +8,12 @@ GitHub release page.
 
 ### Added
 
+- **An icon color for each object** ([#92](https://github.com/ariedotme/vasta/issues/92)). Next to
+  the icon picker, **Icon color** gives one object's icon a color of its own (a red client's
+  folder, say); **Type’s color** goes back to its type's. It shows wherever the object's icon does:
+  the sidebar, lists, cards, mentions, embeds, whiteboards, dashboards, the calendar, the breadcrumb
+  and ⌘K. Objects an agent already colored through the MCP now show that color too.
+  ([#110](https://github.com/ariedotme/vasta/pull/110), @lugopt)
 - **Sign in with your identity provider.** A server can offer **Continue with …** on the login
   screen for an OpenID Connect provider (tested with Pocket ID), once its settings turn
   it on (`OIDC_*`, docs/deploy.md). Each person connects their own account in **Settings › Single
@@ -31,6 +37,11 @@ GitHub release page.
 
 ### Fixed
 
+- **A file dropped on a note is embedded.** Dropping a file on the text inserts it there. Dropping
+  it on the rest of the note — the title, the margin, or the space under a short note — inserts it
+  at the end. A note that is only an empty line becomes the file. The file is not opened in the tab,
+  and the desktop app no longer keeps the drop to itself.
+  ([#105](https://github.com/ariedotme/vasta/pull/105), @Axl-D)
 - **Subscribed calendars: times without a zone follow the feed's zone.** A feed that names its
   zone (X-WR-TIMEZONE, as some calendar services write it) and gives times without one had them
   read in your zone instead, so a team's 9:00 practice in another zone showed at 9:00 yours. A
