@@ -338,6 +338,7 @@ export const ja: Messages = {
   // Password dialog -----------------------------------------------------------
   'password.title': 'パスワードを変更',
   'password.done': 'パスワードを変更しました。他のデバイスでは再ログインが必要です。',
+  'password.ssoDisconnected': 'シングルサインオンの接続を解除しました。設定からもう一度接続できます。',
   'password.current': '現在のパスワード',
   'password.new': '新しいパスワード',
   'password.repeat': '新しいパスワード（確認）',

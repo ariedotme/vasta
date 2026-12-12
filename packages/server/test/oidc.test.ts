@@ -1247,7 +1247,8 @@ describe('connecting an account in Settings', () => {
       const b = browser(w.app)
       await logIn(b, 'alice')
       const changed = await change(b)
-      expect(changed.status).toBe(204)
+      expect(changed.status).toBe(200)
+      expect(await changed.json()).toEqual({ oidcDisconnected: true })
       expect(await status(b)).toMatchObject({ linked: false, identity: null })
       // Every provider's connection of that person is gone, and nobody else's.
       expect(rows(w)).toBe(1)

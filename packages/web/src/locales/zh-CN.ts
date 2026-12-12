@@ -338,6 +338,7 @@ export const zhCN: Messages = {
   // Password dialog -----------------------------------------------------------
   'password.title': '修改密码',
   'password.done': '密码已修改，其他设备需要重新登录。',
+  'password.ssoDisconnected': '单点登录已断开。你可以在设置中重新连接。',
   'password.current': '当前密码',
   'password.new': '新密码',
   'password.repeat': '再次输入新密码',

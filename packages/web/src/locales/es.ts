@@ -338,6 +338,7 @@ export const es: Messages = {
   // Password dialog -----------------------------------------------------------
   'password.title': 'Cambiar contraseña',
   'password.done': 'Contraseña cambiada. Los demás dispositivos tendrán que iniciar sesión de nuevo.',
+  'password.ssoDisconnected': 'Se desconectó el inicio de sesión único. Puedes volver a conectarlo en Ajustes.',
   'password.current': 'Contraseña actual',
   'password.new': 'Nueva contraseña',
   'password.repeat': 'Repite la nueva contraseña',

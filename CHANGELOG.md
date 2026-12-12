@@ -12,8 +12,8 @@ GitHub release page.
   screen for an OpenID Connect provider (tested with Pocket ID), once its settings turn
   it on (`OIDC_*`, docs/deploy.md). Each person connects their own account in **Settings › Single
   Sign-On**, confirming with their password; nobody is connected by name or email, and signing in
-  never creates an account. Changing a password disconnects it. Details and limits: docs/accounts.md.
-  ([#112](https://github.com/ariedotme/vasta/pull/112), @bokehsec)
+  never creates an account. Changing a password disconnects it, and says so. Details and limits:
+  docs/accounts.md. ([#112](https://github.com/ariedotme/vasta/pull/112), @bokehsec)
 
 ### Changed
 

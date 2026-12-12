@@ -338,6 +338,7 @@ export const ptBR: Messages = {
   // Password dialog -----------------------------------------------------------
   'password.title': 'Alterar senha',
   'password.done': 'Senha alterada. Os outros dispositivos precisarão entrar novamente.',
+  'password.ssoDisconnected': 'O login único foi desconectado. Você pode conectá-lo de novo nas Configurações.',
   'password.current': 'Senha atual',
   'password.new': 'Nova senha',
   'password.repeat': 'Repita a nova senha',

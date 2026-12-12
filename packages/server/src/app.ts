@@ -461,14 +461,15 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   authApi.put('/password', appAuth, async (c) => {
     const auth = c.get('auth')
     const body = await c.req.json<{ current?: string; password?: string }>().catch(() => ({}) as { current?: string; password?: string })
+    let disconnected
     try {
       if (!(await users.verifyLogin(auth.user.username, String(body.current ?? '')))) return c.json({ error: 'the current password is wrong' }, 400)
-      await users.setPassword(auth.user.id, String(body.password ?? ''), auth.sessionId)
+      disconnected = await users.setPassword(auth.user.id, String(body.password ?? ''), auth.sessionId)
     } catch (error) {
       if (error instanceof AccountError) return c.json({ error: error.message }, 400)
       throw error
     }
-    return c.body(null, 204)
+    return disconnected ? c.json({ oidcDisconnected: true }) : c.body(null, 204)
   })
 
   /** Run an account change, answering 400 with the reason when AccountService refuses it. */

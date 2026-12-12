@@ -338,6 +338,7 @@ export const en = {
   // Password dialog -----------------------------------------------------------
   'password.title': 'Change password',
   'password.done': 'Password changed. Other devices have to log in again.',
+  'password.ssoDisconnected': 'Single sign-on was disconnected. You can connect it again in Settings.',
   'password.current': 'Current password',
   'password.new': 'New password',
   'password.repeat': 'Repeat the new password',

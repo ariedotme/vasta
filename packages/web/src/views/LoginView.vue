@@ -22,7 +22,10 @@ const invite = ref<{ invitedBy: string; spaceName?: string } | null>(null)
 const provider = computed(() => (sso.value?.enabled ? { name: sso.value.displayName, url: sso.value.loginUrl } : null))
 const turnedAway = ref('')
 const providerUrl = computed(() => {
-  const next = `${location.pathname}${location.search}${location.hash}`
+  // Without ?signin=…, which may still be in the address when this runs before onMounted takes it.
+  const params = new URLSearchParams(location.search)
+  params.delete('signin')
+  const next = `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`
   return provider.value ? `${provider.value.url}?next=${encodeURIComponent(next)}` : ''
 })
 onMounted(async () => {

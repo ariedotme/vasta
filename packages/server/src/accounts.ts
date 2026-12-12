@@ -496,11 +496,14 @@ export class AccountService {
    * moved ('taken'); a user already connected as someone else stays so ('connected-already').
    */
   linkOidc(userId: Id, issuer: string, subject: string, label?: string): 'linked' | 'taken' | 'connected-already' {
-    const owner = this.store.findOidcUser(issuer, subject)
-    if (owner) return owner.id === userId ? 'linked' : 'taken'
-    if (this.store.oidcSubject(userId, issuer) !== undefined) return 'connected-already'
-    this.store.linkOidcUser({ issuer, subject, userId, createdAt: this.now(), ...(label ? { label } : {}) })
-    return 'linked'
+    // One transaction: another round trip finishing at the same time sees the link or none of it.
+    return this.store.transaction(() => {
+      const owner = this.store.findOidcUser(issuer, subject)
+      if (owner) return owner.id === userId ? 'linked' : 'taken'
+      if (this.store.oidcSubject(userId, issuer) !== undefined) return 'connected-already'
+      this.store.linkOidcUser({ issuer, subject, userId, createdAt: this.now(), ...(label ? { label } : {}) })
+      return 'linked'
+    })
   }
 
   /** Disconnect a user from every provider (whichever one the server is set to now); whether they were connected. */
