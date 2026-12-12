@@ -100,9 +100,10 @@ Other commands:
 
 ```sh
 pnpm vasta user list
-pnpm vasta user passwd <username>                       # logs their sessions out
+pnpm vasta user passwd <username>                       # logs their sessions out, disconnects single sign-on
 pnpm vasta user set <username> --name "Ana" --tz Europe/Lisbon --capture-space <space>
 pnpm vasta user telegram <username> <telegram user id>  # or "none"
+pnpm vasta user oidc <username> none                    # disconnect single sign-on
 pnpm vasta user remove <username>                       # refused while they are a space's only owner
 
 pnpm vasta space list                                   # ids, names, members
@@ -119,6 +120,53 @@ pnpm vasta token revoke <token id>
 
 Spaces can be named by id or by name. In scripts, the password is read from the first line of
 stdin (`echo "$PASSWORD" | pnpm vasta user add …`).
+
+## Sign in with an identity provider (OpenID Connect)
+
+Besides the password, people can sign in through an OpenID Connect identity provider
+(tested with Pocket ID): the login screen then shows a **Continue with …** button below the password form. It
+is optional and off until you set these, all but the display name (see [deploy.md](deploy.md#other-settings-worth-knowing)):
+
+| Setting | What it is |
+| --- | --- |
+| `OIDC_ISSUER` | The provider's address, exactly as it names itself (e.g. `https://id.example.com`, no trailing slash unless the provider's has one) |
+| `OIDC_CLIENT_ID` | The client id you made for Vasta at the provider |
+| `OIDC_CLIENT_SECRET_FILE` | A file holding the client secret (or `OIDC_CLIENT_SECRET`) |
+| `OIDC_PUBLIC_URL` | This server's public address (e.g. `https://vasta.example.com`); when unset, `VASTA_WEB_URL` is used |
+| `OIDC_DISPLAY_NAME` | The provider's name on screen (default "OpenID Connect") |
+
+At the provider, add `<OIDC_PUBLIC_URL>/api/auth/oidc/callback` as the client's return address
+(redirect URI). If a setting is missing or the secret file can't be read, the server logs one
+warning and starts without the button; password login is never affected.
+
+**Everyone connects their own account.** Signing in with the provider never makes an account and
+never matches one by username, email or name. Each person signs in with their password, opens
+**Settings › Single Sign-On** and chooses **Connect …**, gives their password once more (being
+signed in is not enough to add a way in); they sign in at the provider (it is asked for a new
+login, not to reuse one already open in the browser), and from then on the button signs them in.
+Settings shows who they are connected as (the name the provider gave, for display only) and since
+when. **Disconnect** there removes the connection; the password keeps working throughout. Someone
+the provider knows who has not connected an account is sent back to the login screen with a message
+and gets no session.
+
+- Connecting works only at the public address (`OIDC_PUBLIC_URL`), because the session and the
+  provider's return must be on the same site; at any other address the section says where to open
+  Vasta instead.
+- It must be the session that started it that finishes it, and only in a browser, not with a token.
+- A provider account can be connected to one Vasta account only; one that is connected to someone
+  else is refused, never moved. A person has one connection per provider.
+- Removing an account removes its connection. Sessions started through the provider are ordinary
+  sessions: they last 30 days and **Log out** ends them (a new sign-in goes through the provider
+  again). Signing in through the provider in a browser that has a session ends that session.
+- **Changing a password disconnects single sign-on**, whether the person does it in Settings or an
+  admin with `pnpm vasta user passwd`: a password changed after a break-in must not leave a way in
+  that the old one opened. The person connects again in Settings.
+- The desktop app does not offer it: its own server has one user, whom the app logs in itself
+  ([desktop.md](desktop.md)), and an app connected to a server uses the password there, since the
+  provider's round trip would run inside the app's window.
+- `pnpm vasta user list` shows who each account is connected as. `pnpm vasta user oidc <username>
+  none` disconnects an account (all of its connections, whatever provider they were made with);
+  there is no command to connect one, since only the person can.
 
 ## Channels
 
@@ -147,6 +195,37 @@ stdin (`echo "$PASSWORD" | pnpm vasta user add …`).
   when the request came over HTTPS (directly or with `X-Forwarded-Proto: https` from the reverse
   proxy). Sessions last 30 days and slide while used. Changing the password logs out every other
   session.
+- Sign-in through an identity provider ([above](#sign-in-with-an-identity-provider-openid-connect)):
+  - It only opens the account its own person connected: connecting needs a signed-in browser
+    session (not a token) and the account's password again, which counts toward the login lock-out,
+    and must be finished by that same session. Names, emails and labels the provider sends never
+    find or match an account, and signing in never creates one.
+  - Each round trip carries a random `state`, a PKCE challenge (S256) and a `nonce`. Its data
+    travels in one cookie (`HttpOnly`, `SameSite=Lax`, ten minutes; `Secure` and `__Host-` prefixed
+    under an `https` public address, which the cookie follows rather than the request's headers),
+    sealed with AES-256-GCM under a random key the server makes once and keeps with its data (never
+    one made from the client secret). Nothing is kept on the server, so it works across restarts
+    and several instances; a cookie that does not open, does
+    not match the returned `state`, or has expired fails the sign-in, and the cookie is always cleared.
+    A replayed return fails at the provider, whose codes work once. Connecting also asks the provider
+    for a new login (`prompt=login`, `max_age=0`) and refuses an old `auth_time`.
+  - ID tokens must be signed RS256, PS256, ES256 or ES384 (never `none` or a shared secret) by a key
+    the provider publishes for that algorithm and for verifying (RSA keys of 2048 bits or more), with
+    the right issuer, audience, `azp`, nonce and times (a minute of clock leeway). Tokens with a
+    `crit` header are refused. The provider's keys are fetched again after six hours, and
+    for an unknown key id (at most once a minute); if they cannot be fetched for a day, sign-in
+    stops. Provider answers over 512 KiB are refused, and its endpoints must be `https` when its
+    address is.
+  - A password change disconnects single sign-on (above).
+  - Known limits: the provider is trusted for who someone is, so anyone who controls it, or its
+    account for someone, can sign in as whoever connected that account; a provider that reuses
+    subject ids for different people breaks the model; and signing out of Vasta does not sign out
+    of the provider, which may sign the person straight back in at the next **Continue with …**.
+    The server keeps nothing about a sign-in under way (it is all in a sealed cookie), so what stops
+    a captured return from being used twice is the provider's one-use codes, as the standard
+    expects. Over plain http, without the `__Host-` cookie, another service on the same host name
+    could start a sign-in for someone: serve Vasta over HTTPS when it is reachable by others. With
+    several tabs open, the others keep showing the previous person until reloaded.
 - CSRF: changes made with the cookie must carry `X-Requested-With: vasta`, which the web app
   always sends. Another site cannot add that header without a CORS preflight, which the server
   never grants.

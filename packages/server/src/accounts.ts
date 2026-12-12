@@ -401,11 +401,17 @@ export class AccountService {
     this.store.putUser(rest)
   }
 
-  async setPassword(userId: Id, password: string, keepSession?: string) {
+  /** Whether the user's single sign-on connections went (see below): the caller tells them. */
+  async setPassword(userId: Id, password: string, keepSession?: string): Promise<boolean> {
     this.checkPassword(password)
-    this.store.setPasswordHash(userId, await hashPassword(password))
-    // Other browsers and devices have to log in with the new password.
-    this.store.deleteUserSessions(userId, keepSession)
+    const hash = await hashPassword(password)
+    return this.store.transaction(() => {
+      this.store.setPasswordHash(userId, hash)
+      // Other browsers and devices have to log in with the new password.
+      this.store.deleteUserSessions(userId, keepSession)
+      // A password changed after a break-in or by an admin must not leave a way in that the old one opened: connections are made again.
+      return this.store.unlinkOidcUser(userId)
+    })
   }
 
   private checkPassword(password: string) {
@@ -463,6 +469,43 @@ export class AccountService {
       return { user, sessionId: id, renewedUntil }
     }
     return { user, sessionId: id }
+  }
+
+  // Identity providers (OpenID Connect): a sign-in belongs to an account only through a link its own
+  // person made while signed in (Settings). Names and email addresses never decide it, and signing
+  // in makes no accounts.
+
+  /** The user an identity provider's person is connected to, if anyone. */
+  userForOidc(issuer: string, subject: string): User | undefined {
+    return this.store.findOidcUser(issuer, subject)
+  }
+
+  /** Whether the user is connected at this provider. */
+  oidcConnected(userId: Id, issuer: string): boolean {
+    return this.store.oidcSubject(userId, issuer) !== undefined
+  }
+
+  /** How the user is connected at this provider: the name it gave them (display only) and since when. */
+  oidcIdentity(userId: Id, issuer: string): { label: string; connectedAt: IsoDateTime } | undefined {
+    const link = this.store.oidcLinks(userId).find((other) => other.issuer === issuer)
+    return link && { label: link.label, connectedAt: link.createdAt }
+  }
+
+  /**
+   * Connect a user to a provider's person. A person already connected to another user is never
+   * moved ('taken'); a user already connected as someone else stays so ('connected-already').
+   */
+  linkOidc(userId: Id, issuer: string, subject: string, label?: string): 'linked' | 'taken' | 'connected-already' {
+    const owner = this.store.findOidcUser(issuer, subject)
+    if (owner) return owner.id === userId ? 'linked' : 'taken'
+    if (this.store.oidcSubject(userId, issuer) !== undefined) return 'connected-already'
+    this.store.linkOidcUser({ issuer, subject, userId, createdAt: this.now(), ...(label ? { label } : {}) })
+    return 'linked'
+  }
+
+  /** Disconnect a user from every provider (whichever one the server is set to now); whether they were connected. */
+  unlinkOidc(userId: Id): boolean {
+    return this.store.unlinkOidcUser(userId)
   }
 
   endSession(secret: string) {

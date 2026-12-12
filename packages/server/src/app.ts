@@ -64,6 +64,7 @@ import { ChangeFeed, type DesktopListeners } from './events.ts'
 import { listInbox, setCaptureDone } from './inbox.ts'
 import { handleMcp } from './mcp.ts'
 import { NotificationService } from './notifications.ts'
+import { OidcError, OidcService, cleanNext } from './oidc.ts'
 import { openApi } from './openapi.ts'
 import { MAX_PULL_LIMIT, MAX_PUSH_CHANGES, MAX_TEXT_OBJECTS, pull, push, textUpdates, type SyncChange } from './sync.ts'
 import { buildExport, zipExport } from './export.ts'
@@ -109,6 +110,8 @@ export interface AppOptions {
    * user in, making the first account if there is none (docs/desktop.md).
    */
   localKey?: string
+  /** Sign-in through an identity provider (OIDC_*); without it the routes under /api/auth/oidc answer 404, except its status. */
+  oidc?: OidcService
 }
 
 type Env = { Variables: { auth: Auth } }
@@ -159,7 +162,7 @@ const MCP_VERSION = '1.0.0'
 /** At most a little over a year per calendar request, so a bad range cannot expand forever. */
 const MAX_CALENDAR_DAYS = 400
 
-export function createApp({ store, media, now = () => new Date().toISOString(), feed = new ChangeFeed(), capture, accounts, captureToken, calendars, weblinks, webDir, telegram, replica = true, webUrl, reminders, desktop, localKey }: AppOptions) {
+export function createApp({ store, media, now = () => new Date().toISOString(), feed = new ChangeFeed(), capture, accounts, captureToken, calendars, weblinks, webDir, telegram, replica = true, webUrl, reminders, desktop, localKey, oidc }: AppOptions) {
   const app = new Hono<Env>()
   // A write the store refuses (another member's comment) is the caller's mistake, not the server's.
   app.onError((error, c) => {
@@ -329,6 +332,124 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return c.redirect(target)
   })
 
+  // Sign in with an identity provider (docs/accounts.md): whether the server has one, for the login
+  // screen and Settings; with `linked` saying whether whoever asks has connected their account, and `identity` how.
+  authApi.get('/oidc/status', (c) => {
+    c.header('cache-control', 'no-store')
+    if (!oidc) return c.json({ enabled: false })
+    const auth = identify(c)
+    const identity = auth ? users.oidcIdentity(auth.user.id, oidc.issuer) : undefined
+    return c.json({ enabled: true, displayName: oidc.name, loginUrl: oidc.loginUrl, publicUrl: oidc.publicUrl, linked: !!identity, identity: identity ?? null })
+  })
+
+  if (oidc) {
+    /** Whether the request reached the public address the provider sends people back to (cookies belong to a site). */
+    const atPublicUrl = (c: Context) => {
+      const url = new URL(oidc.publicUrl)
+      const host = (c.req.header('x-forwarded-host') ?? c.req.header('host') ?? '').split(',')[0]!.trim().toLowerCase()
+      return host === url.host.toLowerCase() && (isHttps(c) ? 'https:' : 'http:') === url.protocol
+    }
+    // The round trip's cookie (sealed by the service) goes with the browser that started it. Its name and Secure flag come from
+    // the public address, not from the request's headers.
+    const dropOidcCookie = (c: Context) => deleteCookie(c, oidc.cookieName, { path: '/', secure: oidc.secure })
+    const bindBrowser = (c: Context, cookie: string) => setCookie(c, oidc.cookieName, cookie, { path: '/', httpOnly: true, sameSite: 'Lax', secure: oidc.secure, maxAge: 600 })
+    /** Connecting an account ends in Settings, with how it went in the address (the page shows it, then removes it). */
+    const connected = (c: Context, result: 'connected' | 'taken' | 'failed') => c.redirect(`/settings?oidc=${result}#oidc`)
+    const failed = (c: Context, why: string, connecting = false) => {
+      console.warn(`OpenID Connect ${connecting ? 'connecting an account' : 'sign-in'} failed: ${why}`)
+      return connecting ? connected(c, 'failed') : c.redirect('/?signin=failed')
+    }
+    /** Only the browser session of a person, not a token: connecting is that person's own act. */
+    const sessionAuth = requireAuth((auth) => !!auth.sessionId, 'log in first')
+
+    authApi.get('/oidc/login', async (c) => {
+      c.header('cache-control', 'no-store')
+      const next = cleanNext(c.req.query('next'))
+      if (!atPublicUrl(c) && c.req.query('at') !== '1') return c.redirect(`${oidc.loginUrl}?next=${encodeURIComponent(next)}&at=1`)
+      let started
+      try {
+        started = await oidc.start(next)
+      } catch (error) {
+        return failed(c, error instanceof Error ? error.message : 'could not start')
+      }
+      bindBrowser(c, started.cookie)
+      return c.redirect(started.url)
+    })
+
+    // Settings › Single Sign-On: the signed-in person connects their own account, giving their password. The answer is the
+    // provider's address for the browser to go to; the callback below finishes it.
+    authApi.post('/oidc/link', sessionAuth, async (c) => {
+      c.header('cache-control', 'no-store')
+      const auth = c.get('auth')
+      // The session cookie and the provider's return must be on the same site.
+      // The page's own origin says where it is open (browsers send it with every POST); proxies do not always pass the host on.
+      const origin = c.req.header('origin')
+      if (origin ? origin !== new URL(oidc.publicUrl).origin : !atPublicUrl(c)) return c.json({ error: `open Vasta at ${oidc.publicUrl} to connect` }, 409)
+      // The password again: a browser left signed in, or a stolen session, must not be enough to add a way in.
+      const body = await c.req.json<{ password?: string }>().catch(() => ({}) as { password?: string })
+      try {
+        if (!(await users.verifyLogin(auth.user.username, String(body.password ?? '')))) return c.json({ error: 'the password is wrong' }, 403)
+      } catch (error) {
+        if (error instanceof AccountError) return c.json({ error: error.message }, 429)
+        throw error
+      }
+      if (users.oidcConnected(auth.user.id, oidc.issuer)) return c.json({ error: 'this account is already connected' }, 409)
+      let started
+      try {
+        started = await oidc.start('/settings', { userId: auth.user.id, sessionId: auth.sessionId! })
+      } catch (error) {
+        console.warn(`OpenID Connect connecting an account failed: ${error instanceof Error ? error.message : 'could not start'}`)
+        return c.json({ error: 'the identity provider could not be reached' }, 502)
+      }
+      bindBrowser(c, started.cookie)
+      return c.json({ url: started.url })
+    })
+
+    authApi.delete('/oidc/link', sessionAuth, (c) => {
+      users.unlinkOidc(c.get('auth').user.id)
+      return c.body(null, 204)
+    })
+
+    authApi.get('/oidc/callback', async (c) => {
+      c.header('cache-control', 'no-store')
+      // Whatever comes of it, this round trip is over.
+      const cookie = getCookie(c, oidc.cookieName)
+      dropOidcCookie(c)
+      const { state, code, iss, error } = c.req.query()
+      if (error) return failed(c, `the provider answered with an error (${error.slice(0, 40).replace(/[^\w .-]/g, '')})`, oidc.connecting(cookie, state))
+      if (!state || !code) return failed(c, 'the provider’s answer has no state or code', oidc.connecting(cookie, state))
+      let identity
+      try {
+        identity = await oidc.finish({ state, code, iss, cookie })
+      } catch (problem) {
+        return failed(c, problem instanceof Error ? problem.message : 'could not finish', problem instanceof OidcError && problem.connecting)
+      }
+      if (identity.link) {
+        // Connecting an account: only from the very session that started it, and it changes no session.
+        const auth = identify(c)
+        if (!auth?.sessionId || auth.sessionId !== identity.link.sessionId || auth.user.id !== identity.link.userId) return failed(c, 'the session that finished connecting is not the one that started it', true)
+        const result = users.linkOidc(auth.user.id, identity.issuer, identity.subject, identity.label)
+        if (result !== 'linked') console.warn(`OpenID Connect connecting an account refused: ${result === 'taken' ? 'that provider account is connected to another account' : 'the account is already connected'}`)
+        return connected(c, result === 'linked' ? 'connected' : result === 'taken' ? 'taken' : 'failed')
+      }
+      // Only a connection someone made says who this is: no account is found by name or made here.
+      const user = users.userForOidc(identity.issuer, identity.subject)
+      if (!user) {
+        console.warn('OpenID Connect sign-in refused: that provider account is not connected to an account')
+        return c.redirect('/?signin=not-linked')
+      }
+      // Signing in as someone else over a session ends that session: it must not stay valid, unreachable, behind the new one.
+      const previous = getCookie(c, SESSION_COOKIE)
+      if (previous) users.endSession(previous)
+      const { secret, expiresAt } = users.startSession(user.id, c.req.header('user-agent'))
+      setSessionCookie(c, secret, expiresAt)
+      return c.redirect(identity.next)
+    })
+  } else {
+    // Answered here, so a visitor who is not logged in sees "not found" rather than the login check of /api.
+    authApi.all('/oidc/*', (c) => c.json({ error: 'not found' }, 404))
+  }
+
   authApi.post('/logout', (c) => {
     const secret = getCookie(c, SESSION_COOKIE)
     if (secret) users.endSession(secret)
@@ -336,7 +457,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return c.body(null, 204)
   })
 
-  /** Change the password: other sessions are logged out, this one stays. */
+  /** Change the password: other sessions are logged out, this one stays, and single sign-on connections go (the answer says so). */
   authApi.put('/password', appAuth, async (c) => {
     const auth = c.get('auth')
     const body = await c.req.json<{ current?: string; password?: string }>().catch(() => ({}) as { current?: string; password?: string })

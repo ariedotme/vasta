@@ -6,6 +6,7 @@ import VastaMark from '../components/VastaMark.vue'
 import { authApi } from '../lib/api.ts'
 import { t } from '../lib/i18n.ts'
 import { join, logIn, session, setUp } from '../lib/session.ts'
+import { loadSso, sso, takeFlag } from '../lib/sso.ts'
 
 const code = ref('')
 const name = ref('')
@@ -16,6 +17,19 @@ const busy = ref(false)
 
 const inviteCode = new URLSearchParams(location.search).get('invite') ?? ''
 const invite = ref<{ invitedBy: string; spaceName?: string } | null>(null)
+// Signing in through an identity provider (docs/accounts.md): the server says whether it has one, and
+// sends people back here with ?signin=… when it turned them away.
+const provider = computed(() => (sso.value?.enabled ? { name: sso.value.displayName, url: sso.value.loginUrl } : null))
+const turnedAway = ref('')
+const providerUrl = computed(() => {
+  const next = `${location.pathname}${location.search}${location.hash}`
+  return provider.value ? `${provider.value.url}?next=${encodeURIComponent(next)}` : ''
+})
+onMounted(async () => {
+  const signin = takeFlag('signin')
+  await loadSso()
+  if (signin && provider.value) turnedAway.value = t(signin === 'not-linked' ? 'auth.notLinked' : 'auth.signInFailed', { name: provider.value.name })
+})
 onMounted(async () => {
   if (!inviteCode || session.noUsers) return
   try {
@@ -57,6 +71,7 @@ const field = 'mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 te
         <VastaMark :size="22" class="text-ink" />
         <h1 class="text-lg font-semibold">{{ mode === 'login' ? 'Vasta' : t('auth.welcome') }}</h1>
       </div>
+      <p v-if="mode === 'login' && provider && turnedAway" class="mb-3 text-sm text-red-600 dark:text-red-400">{{ turnedAway }}</p>
       <template v-if="mode === 'setup'">
         <p class="mb-4 text-sm text-ink-soft">
           {{ t('auth.setupIntro') }}
@@ -89,6 +104,12 @@ const field = 'mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 te
       >
         {{ mode === 'login' ? (busy ? t('auth.loggingIn') : t('auth.logIn')) : busy ? t('auth.creating') : t('auth.createAccount') }}
       </button>
+      <template v-if="mode === 'login' && provider">
+        <div class="my-4 flex items-center gap-3 text-xs text-ink-faint">
+          <span class="h-px flex-1 bg-line"></span>{{ t('auth.or') }}<span class="h-px flex-1 bg-line"></span>
+        </div>
+        <a :href="providerUrl" class="block w-full rounded-lg border border-line px-3 py-2 text-center text-sm font-medium hover:bg-hover">{{ t('auth.continueWith', { name: provider.name }) }}</a>
+      </template>
     </form>
   </div>
 </template>
