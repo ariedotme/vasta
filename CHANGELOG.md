@@ -31,6 +31,9 @@ GitHub release page.
 
 ### Fixed
 
+- **Quick capture with Ctrl+Enter puts the cursor where a template puts it.** An object made from a
+  template with `{{cursor}}` now opens with the cursor at that place, as it does when made from the
+  app.
 - **A file dropped on a note is embedded.** Dropping a file on the text inserts it there. Dropping
   it on the rest of the note — the title, the margin, or the space under a short note — inserts it
   at the end. A note that is only an empty line becomes the file. The file is not opened in the tab,

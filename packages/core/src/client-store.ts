@@ -85,6 +85,8 @@ export interface CaptureAnswer {
   unreadable?: string[]
   /** Objects the capture made: for an object capture, that object first, then relation targets. */
   objects?: { id: Id; typeId: Id; title: string }[]
+  /** Where the made object's template puts the cursor: a block of its body and an offset in it. */
+  cursor?: { blockId: Id; offset: number }
 }
 
 export class NotFoundError extends Error {}
@@ -808,7 +810,7 @@ export class ClientStore extends Store {
     const names = new Map(this.people(spaceId).map((p) => [p.id, p.name]))
     const summary = describeCapture(made.type ?? type, made.object, made.parsed, timeZone, (id) => this.getObject(id)?.title ?? '?', (id) => names.get(id) ?? '?')
     const objects = [made.object, ...made.related].map((o) => ({ id: o.id, typeId: o.typeId, title: o.title }))
-    return { dailyNoteId: note.dailyNote?.id ?? '', blockId: note.page ? capture.id : '', ...(note.page && !note.dailyNote ? { sourceId: note.page.id } : {}), summary, objects, ...(made.parsed?.errors.length ? { unreadable: made.parsed.errors } : {}) }
+    return { dailyNoteId: note.dailyNote?.id ?? '', blockId: note.page ? capture.id : '', ...(note.page && !note.dailyNote ? { sourceId: note.page.id } : {}), summary, objects, ...(made.parsed?.errors.length ? { unreadable: made.parsed.errors } : {}), ...(made.cursor ? { cursor: { blockId: made.cursor.blockId, offset: made.cursor.offset } } : {}) }
   }
 
   private writeLineObject(made: LineObject): ObjectRecord {

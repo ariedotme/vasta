@@ -1667,6 +1667,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
           objects: result.objects.map((o) => ({ id: o.id, typeId: o.typeId, title: o.title })),
           ...(result.summary ? { summary: result.summary } : {}),
           ...(result.unreadable ? { unreadable: result.unreadable } : {}),
+          ...(result.cursor ? { cursor: result.cursor } : {}),
         },
         201
       )

@@ -147,7 +147,9 @@ export async function openCapture(space: Space, answer: CaptureAnswer, made?: Id
     await openObject(id, { query: { capture: answer.blockId } })
     return
   }
-  await openObject(id)
+  // The made object opens at its template's {{cursor}}, as a new object from a template does.
+  const cursor = made && answer.cursor ? { cursor: `${answer.cursor.blockId}:${answer.cursor.offset}` } : undefined
+  await openObject(id, cursor ? { query: cursor } : {})
 }
 
 /**

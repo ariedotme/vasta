@@ -115,6 +115,8 @@ export interface CaptureResult {
   summary?: string
   /** Properties in the line whose values could not be read (they stayed in the title). */
   unreadable?: string[]
+  /** Where the made object's template puts the cursor (its {{cursor}}), for opening the object there. */
+  cursor?: { blockId: Id; offset: number }
 }
 
 export interface CaptureOptions {
@@ -307,7 +309,7 @@ export class CaptureService {
     const result = this.commit(spaceId, channel, [made.object, ...made.related], [this.embed(made.object.id, 'inline')], true, destinations)
     const titles = new Map(result.objects.map((o) => [o.id, o.title]))
     const summary = describeCapture(type, made.object, made.parsed, this.timeZone, (id) => titles.get(id) ?? this.store.getObject(id)?.title ?? '?', (id) => this.store.getUser(id)?.name ?? '?')
-    return { ...result, summary, ...(made.parsed?.errors.length ? { unreadable: made.parsed.errors } : {}) }
+    return { ...result, summary, ...(made.parsed?.errors.length ? { unreadable: made.parsed.errors } : {}), ...(made.cursor ? { cursor: { blockId: made.cursor.blockId, offset: made.cursor.offset } } : {}) }
   }
 
   private writeType(type: ObjectType, updated: ObjectType) {
