@@ -83,7 +83,7 @@ const passwordLogin = async (page, address = base, username = 'tester') => {
 }
 const section = (page) => page.locator('section#oidc')
 
-step('the login screen offers the provider above the password form, label whole')
+step('the login screen offers the provider below the password form, label whole')
 const context = await browser.newContext({ serviceWorkers: 'block' })
 const page = await context.newPage()
 await page.goto(`${base}/settings`)
@@ -91,8 +91,8 @@ const button = page.getByRole('link', { name: `Continue with ${NAME}` })
 await button.waitFor()
 await page.locator('#login-password').waitFor()
 const box = await button.boundingBox()
-const username = await page.locator('#login-username').boundingBox()
-if (!(box.y + box.height < username.y)) fail('the button is not above the password form')
+const logIn = await page.locator('button[type=submit]').boundingBox()
+if (!(box.y > logIn.y + logIn.height)) fail('the button is not below the password form')
 if (await cut(button)) fail('the button label is cut off')
 
 step('nobody is connected yet: the provider is refused, with the message, and no session')

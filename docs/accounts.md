@@ -124,7 +124,7 @@ stdin (`echo "$PASSWORD" | pnpm vasta user add …`).
 ## Sign in with an identity provider (OpenID Connect)
 
 Besides the password, people can sign in through an OpenID Connect identity provider
-(tested with Pocket ID): the login screen then shows a **Continue with …** button above the password form. It
+(tested with Pocket ID): the login screen then shows a **Continue with …** button below the password form. It
 is optional and off until you set these, all but the display name (see [deploy.md](deploy.md#other-settings-worth-knowing)):
 
 | Setting | What it is |
