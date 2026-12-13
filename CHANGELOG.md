@@ -49,6 +49,9 @@ GitHub release page.
   of the topic, so "nutrition diet goals protein" often found nothing. Notes with some of the
   words now fill the rest of the list, the best matches first. Search in the app and the `search`
   tool are unchanged.
+- **Quick capture with Ctrl+Enter puts the cursor where a template puts it.** An object made from a
+  template with `{{cursor}}` now opens with the cursor at that place, as it does when made from the
+  app. ([#113](https://github.com/ariedotme/vasta/pull/113), @jay23606)
 - **A file dropped on a note is embedded.** Dropping a file on the text inserts it there. Dropping
   it on the rest of the note — the title, the margin, or the space under a short note — inserts it
   at the end. A note that is only an empty line becomes the file. The file is not opened in the tab,
