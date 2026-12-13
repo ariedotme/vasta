@@ -28,10 +28,13 @@ or the one named by "template", with its questions answered by "answers". Whiteb
 "Whiteboard") hold cards of objects, text, sticky notes, shapes, frames and arrows: read one with
 get_board, change it with edit_board (a Mermaid flowchart becomes a board there too).
 Types may have a description the user wrote (list_types; typeDescription in get_object): follow it
-when writing objects of that type. create_type and update_type make and change types (ask first). Properties may be required, and types may ask for a cover or a tag
-(every object must have them): a write without them is refused with what is missing. Start a session with
-recall: the user's instructions for agents, the objects they marked as agent context, and what
-matches a topic. Objects are never deleted for good: trash_object moves one to the trash, where
+when writing objects of that type. create_type and update_type make and change types (ask first). list_types names
+each type's properties; with "type" it gives one's in full. Properties may be required, and types may ask for a cover or a tag
+(every object must have them): a write without them is refused with what is missing. Call recall
+only when a task depends on the user's life, preferences or notes, never for code, infrastructure
+or general technical questions, and at most once a session: it gives the objects they marked as
+agent context and what matches a topic. After it, use search. Objects are never deleted for good:
+trash_object moves one to the trash, where
 the user can restore it. What an agent writes is recorded as made through its token
 (createdVia, updatedVia: query "createdVia is-not-empty" finds what agents wrote).`
 
@@ -51,10 +54,11 @@ const color = z.enum(COLOR_NAMES).nullable().optional().describe(`Its color (a t
 
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean }
 
+/** A tool's answer as JSON, without indentation: in a long list it was a third of what agents read. */
 async function run(work: () => unknown): Promise<Result> {
   try {
     const value = await work()
-    return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] }
+    return { content: [{ type: 'text', text: JSON.stringify(value) }] }
   } catch (error) {
     if (error instanceof AgentError) return { content: [{ type: 'text', text: error.message }], isError: true }
     throw error
@@ -75,8 +79,13 @@ export function mcpServer(tools: AgentTools, version: string): McpServer {
     {
       title: 'Recall',
       description:
-        "Get your bearings in a space in one call: the user's instructions for agents, the objects they marked as agent context (with their properties and text), and with a topic, the objects that match it. Call it first in a session, and with a topic before working on one.",
-      inputSchema: { topic: z.string().optional().describe('Words to find related objects by'), space, limit: z.number().int().min(1).max(50).optional().describe('How many related objects (10 by default)') },
+        "What to know about the user before a task that depends on their life, preferences or notes: their instructions for agents, the objects related to a topic, and the objects they marked as agent context (a profile, goals…). Don't call it for code, infrastructure or general technical questions. Call it at most once a session, with a topic when there is one; after that, use search. With a topic, each context object comes as a short preview: read the ones that matter with get_object, or pass full: true for the text of all. Without a topic, they come with their properties and text.",
+      inputSchema: {
+        topic: z.string().optional().describe('A few words to find related objects by; those with all of them come first, then those with some'),
+        full: z.boolean().optional().describe("Whether context objects come with their properties and text (long) instead of a short preview. Default: false with a topic, true without one"),
+        space,
+        limit: z.number().int().min(1).max(50).optional().describe('How many related objects (10 by default)'),
+      },
       annotations: READ,
     },
     (input) => run(() => tools.recall(strip(input)))
@@ -86,7 +95,7 @@ export function mcpServer(tools: AgentTools, version: string): McpServer {
     'set_agent_context',
     {
       title: 'Set agent context',
-      description: 'Mark an object as agent context (recall returns it to every agent first: a profile, preferences, a project page), or unmark it. Ask the user before marking.',
+      description: 'Mark an object as agent context (recall returns it to agents every time: a profile, preferences, a project page), or unmark it. Ask the user before marking.',
       inputSchema: { id: z.string(), on: z.boolean() },
       annotations: WRITE,
     },
@@ -119,8 +128,17 @@ export function mcpServer(tools: AgentTools, version: string): McpServer {
 
   server.registerTool(
     'list_types',
-    { title: 'List types', description: "The types of objects in a space: the user's description of each (how they want its objects written), whether its objects need a cover or a tag (rules), its properties (required ones marked, select options) and how many objects each has.", inputSchema: { space }, annotations: READ },
-    ({ space }) => run(() => tools.types(space))
+    {
+      title: 'List types',
+      description: "The types of objects in a space: the user's description of each (how they want its objects written), whether its objects need a cover or a tag (rules), the names of its properties (and of the required ones) and how many objects each has. Before writing objects of a type or filtering by its properties, pass type to get its properties in full: kinds, select options, relation targets, formulas.",
+      inputSchema: {
+        space,
+        type: z.string().optional().describe('Only this type (name or id), with its properties in full'),
+        full: z.boolean().optional().describe('Whether properties come in full instead of by name. Default: true with a type, false without one (every type in full is long)'),
+      },
+      annotations: READ,
+    },
+    (input) => run(() => tools.types(strip(input)))
   )
 
   const propertyInput = z.object({

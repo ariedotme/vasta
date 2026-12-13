@@ -23,6 +23,13 @@
 //   VASTA_LOCAL_KEY       set by the desktop app running this server for its own user: the key it
 //                         logs in with (/api/auth/local); the server also stops when its stdin closes,
 //                         so it never outlives the app (docs/desktop.md)
+//   OIDC_ISSUER           sign in with an identity provider (OpenID Connect, e.g. Pocket ID): its address,
+//                         with OIDC_CLIENT_ID, OIDC_CLIENT_SECRET_FILE (a file holding the secret; or
+//                         OIDC_CLIENT_SECRET), this server's public address (OIDC_PUBLIC_URL, else
+//                         VASTA_WEB_URL; the provider returns people to <it>/api/auth/oidc/callback)
+//                         and optionally OIDC_DISPLAY_NAME (its name on screen). The first four are
+//                         needed; with any missing the feature stays off. People connect their own
+//                         account in Settings › Single Sign-On (docs/accounts.md)
 //   TELEGRAM_BOT_TOKEN    enables the Telegram channel (token from @BotFather)
 //   TELEGRAM_ALLOWED_CHAT_IDS  comma-separated chats the bot listens in (optional; only the first
 //                              value: Settings › Telegram changes the list, kept in the database)
@@ -30,6 +37,7 @@
 //                              user (`pnpm vasta user telegram`). With nothing linked or listed, the
 //                              bot only replies with the sender's ids.
 // Accounts are managed with `pnpm vasta` (packages/server/src/cli.ts); see docs/accounts.md.
+import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -43,6 +51,7 @@ import { CaptureService } from './capture.ts'
 import { ChangeFeed, DesktopListeners } from './events.ts'
 import { createMediaStore, describeMediaStore } from './media.ts'
 import { ChannelSettings } from './channels.ts'
+import { oidcFromEnv } from './oidc.ts'
 import { PushService } from './push.ts'
 import { ReminderService, type TelegramExtra } from './reminders.ts'
 import { TelegramBot, telegramAccess } from './telegram.ts'
@@ -151,12 +160,21 @@ reminders =
       })
 reminders?.start()
 
-const server = serve({ fetch: createApp({ store, media, feed, capture, accounts, calendars, weblinks, reminders, desktop, telegram: { username: () => bot?.username, running: !!bot, channels }, replica: process.env.VASTA_REPLICA !== '0', ...(env.VASTA_WEB_URL ? { webUrl: env.VASTA_WEB_URL } : {}), ...(webDir ? { webDir } : {}), ...(localKey ? { localKey } : {}) }).fetch, port, hostname }, () => {
+// The key that seals sign-in round trips' cookies: random, made once and kept with the data.
+const oidcCookieKey = () => {
+  let key = store.getMeta('oidc.cookieKey')
+  if (!key) store.setMeta('oidc.cookieKey', (key = randomBytes(32).toString('base64')))
+  return Buffer.from(key, 'base64')
+}
+// The desktop app's own server has one user, logged in by the app: no identity provider there.
+const oidc = localKey ? undefined : oidcFromEnv(env, { cookieKey: oidcCookieKey })
+const server = serve({ fetch: createApp({ store, media, feed, capture, accounts, calendars, weblinks, reminders, desktop, telegram: { username: () => bot?.username, running: !!bot, channels }, replica: process.env.VASTA_REPLICA !== '0', ...(env.VASTA_WEB_URL ? { webUrl: env.VASTA_WEB_URL } : {}), ...(webDir ? { webDir } : {}), ...(localKey ? { localKey } : {}), ...(oidc ? { oidc } : {}) }).fetch, port, hostname }, () => {
   console.info(`Vasta server on http://${hostname}:${port} (data: ${dataDir}, time zone: ${timeZone})`)
   console.info(`Media: ${describeMediaStore(media)}`)
   if (webDir) console.info(`Serving the web app from ${webDir}`)
   const setupCode = accounts.setupCode()
   if (setupCode && !localKey) console.warn(`No accounts yet: open ${env.VASTA_WEB_URL ?? 'the web app'} and create the first one with the setup code ${setupCode} (or \`${inDocker ? 'docker exec -it vasta vasta' : 'pnpm vasta'} user add <username>\`)`)
+  if (oidc) console.info(`Sign in with ${oidc.name} is on (return address ${oidc.redirectUri})`)
   if (captureToken) console.info('VASTA_CAPTURE_TOKEN is set: it captures as the oldest user (per-user tokens: `pnpm vasta token add`)')
 })
 

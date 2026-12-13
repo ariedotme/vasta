@@ -14,6 +14,12 @@ GitHub release page.
   the sidebar, lists, cards, mentions, embeds, whiteboards, dashboards, the calendar, the breadcrumb
   and ⌘K. Objects an agent already colored through the MCP now show that color too.
   ([#110](https://github.com/ariedotme/vasta/pull/110), @lugopt)
+- **Sign in with your identity provider.** A server can offer **Continue with …** on the login
+  screen for an OpenID Connect provider (tested with Pocket ID), once its settings turn
+  it on (`OIDC_*`, docs/deploy.md). Each person connects their own account in **Settings › Single
+  Sign-On**, confirming with their password; nobody is connected by name or email, and signing in
+  never creates an account. Changing a password disconnects it, and says so. Details and limits:
+  docs/accounts.md. ([#112](https://github.com/ariedotme/vasta/pull/112), @bokehsec)
 
 ### Changed
 
@@ -28,12 +34,24 @@ GitHub release page.
   `javascript:…` used to show as a link. The desktop app asks before it opens a link in another
   app for the newly opened types ("Open", "Always Open" for that type, "Cancel"); web, mail and
   phone links open as before. ([#104](https://github.com/ariedotme/vasta/pull/104), @bokehsec)
+- **Agents call `recall` less, and it answers with less.** The MCP no longer tells agents to start
+  every session with `recall`: only when a task depends on your life, preferences or notes, once a
+  session, and not for code or technical questions. With a topic, the related notes come first and
+  each agent context page comes as a short preview instead of its whole text; without a topic, or
+  with the new `full: true`, the text comes as before.
+- **Shorter answers for agents.** `list_types` gives each type's properties by name, and in full
+  (kinds, options) for one `type` or with `full: true`. Every MCP tool now answers in JSON without
+  indentation, which is about a third smaller in a long list.
 
 ### Fixed
 
+- **`recall` finds notes about a topic of several words.** It only returned notes with every word
+  of the topic, so "nutrition diet goals protein" often found nothing. Notes with some of the
+  words now fill the rest of the list, the best matches first. Search in the app and the `search`
+  tool are unchanged.
 - **Quick capture with Ctrl+Enter puts the cursor where a template puts it.** An object made from a
   template with `{{cursor}}` now opens with the cursor at that place, as it does when made from the
-  app.
+  app. ([#113](https://github.com/ariedotme/vasta/pull/113), @jay23606)
 - **A file dropped on a note is embedded.** Dropping a file on the text inserts it there. Dropping
   it on the rest of the note — the title, the margin, or the space under a short note — inserts it
   at the end. A note that is only an empty line becomes the file. The file is not opened in the tab,
