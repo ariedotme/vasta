@@ -55,6 +55,19 @@ describe('vasta CLI', () => {
     expect(idOf('abc')).toBe('abc')
   })
 
+  it('recalls the agent context and what matches a topic', async () => {
+    const { store, vasta } = await setup()
+    await vasta(['new', 'Page', 'About me', '--text', 'I like tea.'])
+    await vasta(['new', 'Page', 'Green tea', '--text', 'Brew at 80 degrees.'])
+    const about = store.search('s', 'About me')[0]!
+    store.putSpace({ ...store.getSpace('s')!, agents: { instructions: 'Be brief.', context: [about.id] } })
+    const context = `Agent context:\n  About me · Page · https://notes.example/o/${about.id}`
+    expect(await vasta(['recall'])).toBe(`Space: Notes\n\nInstructions for agents:\nBe brief.\n\n${context}`)
+    const recalled = await vasta(['recall', 'green', 'kettle'])
+    expect(recalled).toContain(context)
+    expect(recalled).toMatch(/Related:\n  Green tea · Page · /)
+  })
+
   it('lists and logs habits', async () => {
     const { vasta } = await setup()
     await vasta(['new', 'Habit', 'Água', '--prop', 'Daily goal=8', '--prop', 'Unit=copos'])

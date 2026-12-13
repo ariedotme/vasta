@@ -39,7 +39,7 @@ Code and Codex).
 
 | Tool | What it does |
 | --- | --- |
-| `recall` | Get one's bearings in a space in one call: the user's instructions for agents, the objects marked as agent context (properties and text), and with `topic`, the objects that match it |
+| `recall` | What to know about the user before a task that depends on their life, preferences or notes (not for code or technical questions, and once a session at most): their instructions for agents, with `topic` the `related` objects, and the objects marked as agent `context`, as short previews with a `topic`, with properties and text without one or with `full: true` |
 | `list_spaces` | The user's spaces; the default (capture) space is marked, and those read-only for agents; each with its instructions for agents |
 | `add_comment` | A comment on an object, as the user (@username mentions a member) |
 | `list_types` | A space's types with the user's description of each, its rules, its properties, select options and object counts |
@@ -55,7 +55,7 @@ Code and Codex).
 | `create_object` | A new object of a type, with properties and Markdown text; it starts from the type's default template, or `template` by name (`"blank"`: none), its questions answered by `answers`; `tags`, `icon` and `color` too |
 | `update_object` | Title, properties (null clears one), tags (`tagsMode` add, remove or replace), icon, color and text: append (default), prepend or replace |
 | `set_pinned` | Pin an object in the first sidebar section or unpin it from every section |
-| `set_agent_context` | Mark an object as agent context (what `recall` returns first) or unmark it |
+| `set_agent_context` | Mark an object as agent context (what `recall` returns every time) or unmark it |
 | `trash_object` | Move an object to the trash, where the user can restore it for 30 days; agents never delete for good |
 | `restore_object` | Take an object out of the trash |
 | `list_reminders` | (These four only on a server that sends reminders.) The user's reminders ([reminders.md](reminders.md#insistent-reminders)), all or an `object`'s: when, content (a tag or saved query by title), answer, `style` (`custom` for steps of its own) and ladder, and the last 30 days' stats; `askingNow`: the ones going on |
@@ -87,6 +87,11 @@ recipe its ingredients and what it comes to; so an agent can log a plate from a 
 `log_food`, or fill a food from its label with `save_food`, without the app holding LLM keys. Results are
 JSON; objects carry a `url` to open them in the app (`VASTA_WEB_URL`, else the request's address).
 
+`recall` with a `topic` looks wider than `search`: objects with all the words come first and, when
+they are fewer than `limit` (10), objects with some of them follow, best first (rare words and words
+in the title count more), down to 40% of the best one's score. Common words ("the", "de") are left
+out there, and words of up to three letters match only whole. `search` still asks for every word.
+
 A whiteboard is made with `create_object` (type "Whiteboard"); its elements are not in
 `get_object`'s text but in `get_board` ([whiteboards.md](whiteboards.md)). A card names its
 object by id, link or exact title in the board's space.
@@ -104,7 +109,10 @@ Settings › Agents (owners of the space change it) holds, per space:
   an agent connects (after Vasta's), so no CLAUDE.md or AGENTS.md is needed on each machine;
   `recall` and `list_spaces` return them too.
 - **Agent context**: objects marked from their ⋯ menu ("Agent context") or with
-  `set_agent_context`, like pinned objects. `recall` returns them first, with their text.
+  `set_agent_context`, like pinned objects. `recall` returns them every time: without a
+  topic with their properties and text (up to 4,000 characters each), with one only as a title,
+  type, link and short preview, so the answer stays small; `full: true` asks for the text anyway,
+  `get_object` reads one.
 - **Read-only**: agents read the space, and every write there is refused.
 - **Hide this space**: agents do not see it at all (for every member's tokens).
 - **Hidden tags**: objects with one of these tags, or a tag nested under one, never show up for

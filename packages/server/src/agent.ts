@@ -1476,7 +1476,7 @@ export class AgentTools {
 
   // Agent context, recall and the trash ---------------------------------------------------------
 
-  /** Mark an object as agent context (what recall returns first), or unmark it. */
+  /** Mark an object as agent context (what recall returns every time), or unmark it. */
   setAgentContext(id: Id, on: boolean) {
     const object = this.object(id, true)
     const space = this.store.getSpace(object.spaceId)!
@@ -1493,37 +1493,63 @@ export class AgentTools {
   }
 
   /**
-   * What an agent needs to get its bearings in a space, in one call: the user's instructions for
-   * agents, the objects marked as agent context (with their text), and with a topic, the objects
-   * that match it.
+   * What an agent needs to know of the user in a space, in one call: their instructions for agents,
+   * with a topic the objects about it, and the objects marked as agent context: a summary of each
+   * next to a topic, their whole text without one or when `full` asks for it.
    */
-  recall(input: { topic?: string; space?: string; limit?: number } = {}) {
+  recall(input: { topic?: string; full?: boolean; space?: string; limit?: number } = {}) {
     const space = this.space(input.space)
     const settings = this.store.getSpace(space.id)?.agents
-    const context = (settings?.context ?? [])
-      .map((id) => this.store.getObject(id))
-      .filter((o): o is ObjectRecord => !!o && !o.deletedAt && o.spaceId === space.id && this.visible(o))
-      .map((o) => {
-        const full = this.getObject(o.id)
-        const text = Object.entries(full.text).map(([name, markdown]) => (Object.keys(full.text).length > 1 ? `### ${name}\n${markdown}` : markdown)).join('\n\n')
-        return {
-          id: full.id,
-          title: full.title,
-          type: full.type,
-          url: full.url,
-          ...(full.properties ? { properties: full.properties } : {}),
-          ...(full.tags ? { tags: full.tags } : {}),
-          ...(text ? { text: text.length > RECALL_TEXT ? `${text.slice(0, RECALL_TEXT)}… (get_object has the rest)` : text } : {}),
-        }
-      })
     const topic = input.topic?.trim()
-    const related = topic ? this.search(topic, { space: space.id, limit: input.limit ?? 10 }).filter((o) => !context.some((c) => c.id === o.id)) : undefined
+    const full = input.full ?? !topic
+    const marked = new Map(this.store.getObjectSummaries(settings?.context ?? []).map((o) => [o.id, o]))
+    const context = (settings?.context ?? [])
+      .map((id) => marked.get(id))
+      .filter((o): o is ObjectSummary => !!o && !o.deletedAt && o.spaceId === space.id && this.visible(o))
+    const related = topic ? this.related(space.id, topic, input.limit ?? 10, new Set(context.map((o) => o.id))) : undefined
     return {
       space: space.name,
       ...(settings?.readOnly ? { readOnly: true } : {}),
       ...(settings?.instructions ? { instructions: settings.instructions } : {}),
-      context,
       ...(related ? { related } : {}),
+      context: context.map((o) => (full ? this.contextText(o.id) : this.contextSummary(o))),
+    }
+  }
+
+  /**
+   * The objects about a topic, but for `except`: those with all its words, then, when they are too
+   * few, those with some, best first, down to a share of the best one's score (below it, a match
+   * is mostly chance).
+   */
+  private related(spaceId: Id, topic: string, limit: number, except: Set<Id>) {
+    const found = new Map<Id, ObjectSummary>()
+    const add = (object: ObjectSummary) => found.size < limit && !except.has(object.id) && found.set(object.id, object)
+    // Asks for more than it needs: some are left out or found already, or hidden from agents (as in search).
+    const ask = (limit * 2 + except.size) * (this.hiddenTags(spaceId).size ? 3 : 1)
+    for (const object of this.store.search(spaceId, topic, ask)) if (this.visible(object)) add(object)
+    if (found.size < limit) {
+      const some = this.store.searchAny(spaceId, topic, ask).filter(({ object }) => this.visible(object))
+      for (const { object, score } of some) if (score >= some[0]!.score * RECALL_CUTOFF) add(object)
+    }
+    return [...found.values()].map((o) => this.summary(o))
+  }
+
+  private contextSummary(object: ObjectSummary) {
+    const { id, title, type, url, preview } = this.summary(object)
+    return { id, title, type, url, ...(preview ? { preview } : {}) }
+  }
+
+  private contextText(id: Id) {
+    const full = this.getObject(id)
+    const text = Object.entries(full.text).map(([name, markdown]) => (Object.keys(full.text).length > 1 ? `### ${name}\n${markdown}` : markdown)).join('\n\n')
+    return {
+      id: full.id,
+      title: full.title,
+      type: full.type,
+      url: full.url,
+      ...(full.properties ? { properties: full.properties } : {}),
+      ...(full.tags ? { tags: full.tags } : {}),
+      ...(text ? { text: text.length > RECALL_TEXT ? `${text.slice(0, RECALL_TEXT)}… (get_object has the rest)` : text } : {}),
     }
   }
 
@@ -1702,8 +1728,10 @@ export class AgentTools {
   }
 }
 
-/** How much of each context object's text recall returns. */
+/** How much of each context object's text recall returns, when it returns it. */
 const RECALL_TEXT = 4000
+/** What share of the best match's score an object with only some of a topic's words needs. */
+const RECALL_CUTOFF = 0.4
 
 export interface AgentFilter {
   field: string

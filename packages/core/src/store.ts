@@ -224,6 +224,36 @@ function ftsQuery(text: string): string | undefined {
   return words?.length ? words.map((w) => `"${w}"*`).join(' ') : undefined
 }
 
+/**
+ * Words that say nothing about a topic, in English, Portuguese and Spanish, without accents. Only
+ * searches for some of the words leave them out: there, any of them would match nearly every note.
+ */
+const COMMON_WORDS = new Set(
+  `a about after all also am an and any are as at be been before but by can could did do does for from had has have he her his how i if in
+  into is it its me more most my no not of on or other our out over she should so some than that the their them then there these they this
+  those to up us use using was we were what when where which who why will with would you your
+  ao aos ate cada com como da das de del dela dele do dos e ela elas ele eles em entre era essa esse esta estao estar este eu foi ha isso
+  isto ja la lhe mais mas meu meus mesmo minha minhas muito na nao nas nem no nos nossa nosso num numa o os ou para pela pelas pelo pelos
+  por pra pro quais qual quando que quem se sem ser seu seus so sobre sua suas tambem te tem ter um uma umas uns voce
+  al con cual cuando donde el ellas ellos en es estan hay las le les lo los mi mis muy nuestra nuestro para pero porque si su sus
+  tambien tu tus un una unas unos y yo`.split(/\s+/)
+)
+
+/**
+ * An FTS5 query that any of the words satisfies, without the common ones. Words of up to three
+ * letters match whole ("ai" is not "air"); those of scripts written without spaces are never short.
+ */
+function ftsAnyQuery(text: string): string | undefined {
+  const words = text.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const terms = words.flatMap((word) => {
+    const plain = word.normalize('NFD').replace(/\p{M}/gu, '')
+    if (COMMON_WORDS.has(plain)) return []
+    if (!/^[\p{Script=Latin}\p{N}]+$/u.test(plain)) return [`"${word}"*`]
+    return plain.length < 2 ? [] : [plain.length > 3 ? `"${word}"*` : `"${word}"`]
+  })
+  return terms.length ? [...new Set(terms)].join(' OR ') : undefined
+}
+
 /** A value SQLite takes as a parameter; blobs come back as Uint8Array, integers as numbers. */
 export type SqlValue = null | number | bigint | string | Uint8Array
 
@@ -1081,6 +1111,25 @@ export class Store {
       }
     }
     return results
+  }
+
+  /**
+   * Objects with any of the words, best first: rare words count more than frequent ones, and those
+   * in a title more than those in the text (`score`, higher is better). Looser than `search`, for
+   * when too few have them all.
+   */
+  searchAny(spaceId: Id, text: string, limit = 30): { object: ObjectSummary; score: number }[] {
+    const fts = ftsAnyQuery(text)
+    if (!fts) return []
+    return (
+      this.db
+        .prepare(
+          `SELECT ${SUMMARY_COLUMNS}, -bm25(objects_fts, 0, 5, 1) AS score FROM objects_fts f JOIN objects o ON o.id = f.object_id
+            WHERE objects_fts MATCH ? AND o.space_id = ? AND o.deleted_at IS NULL AND o.template IS NULL
+            ORDER BY score DESC LIMIT ?`
+        )
+        .all(fts, spaceId, limit) as Row[]
+    ).map((row) => ({ object: rowToSummary(row), score: row.score as number }))
   }
 
   /** A space's live templates and snippets (templates.ts), the only way they are listed. */

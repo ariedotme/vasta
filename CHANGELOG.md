@@ -28,9 +28,18 @@ GitHub release page.
   `javascript:…` used to show as a link. The desktop app asks before it opens a link in another
   app for the newly opened types ("Open", "Always Open" for that type, "Cancel"); web, mail and
   phone links open as before. ([#104](https://github.com/ariedotme/vasta/pull/104), @bokehsec)
+- **Agents call `recall` less, and it answers with less.** The MCP no longer tells agents to start
+  every session with `recall`: only when a task depends on your life, preferences or notes, once a
+  session, and not for code or technical questions. With a topic, the related notes come first and
+  each agent context page comes as a short preview instead of its whole text; without a topic, or
+  with the new `full: true`, the text comes as before.
 
 ### Fixed
 
+- **`recall` finds notes about a topic of several words.** It only returned notes with every word
+  of the topic, so "nutrition diet goals protein" often found nothing. Notes with some of the
+  words now fill the rest of the list, the best matches first. Search in the app and the `search`
+  tool are unchanged.
 - **A file dropped on a note is embedded.** Dropping a file on the text inserts it there. Dropping
   it on the rest of the note — the title, the margin, or the space under a short note — inserts it
   at the end. A note that is only an empty line becomes the file. The file is not opened in the tab,

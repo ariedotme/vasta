@@ -404,11 +404,70 @@ describe('MCP endpoint', () => {
     const fresh = await connect((asUser(app, store, { username: 'later', spaces: ['s'] })).secret)
     expect(fresh.getInstructions()).toMatch(/## Notes \(the default space\)\nSave quotes as Echo\./)
     const recall = await call('recall', { topic: 'spice' })
-    expect(recall).toMatchObject({ space: 'Notes', instructions: 'Save quotes as Echo.', context: [{ id: about.id, title: 'About me', text: 'I read sci-fi in Portuguese.' }], related: [{ title: 'Dune' }] })
+    expect(recall).toMatchObject({ space: 'Notes', instructions: 'Save quotes as Echo.', context: [{ id: about.id, title: 'About me', preview: 'I read sci-fi in Portuguese.' }], related: [{ title: 'Dune' }] })
     expect((await call('get_object', { id: about.id })).agentContext).toBe(true)
     // Settings sent again keep the context unless they name it.
     await owner.request('/api/spaces/s/agents', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ instructions: '' }) })
     expect(store.getSpace('s')!.agents).toEqual({ context: [about.id] })
+  })
+
+  it('recalls context objects as previews with a topic, and whole without one or when asked', async () => {
+    const { call } = await setup()
+    const long = `**Goals** for the year. ${'Read more books. '.repeat(400)}`
+    const about = await call('create_object', { type: 'Page', title: 'About me', markdown: long, tags: ['me'] })
+    await call('set_agent_context', { id: about.id, on: true })
+    const brief = await call('recall', { topic: 'books' })
+    expect(Object.keys(brief)).toEqual(['space', 'related', 'context'])
+    expect(brief.context).toEqual([{ id: about.id, title: 'About me', type: 'Page', url: about.url, preview: expect.stringMatching(/^Goals for the year\. Read more/) }])
+    expect(brief.context[0].preview.length).toBeLessThanOrEqual(280)
+    // The context object matches the topic too, but is not repeated.
+    expect(brief.related).toEqual([])
+
+    const whole = { id: about.id, tags: ['me'], text: `${long.slice(0, 4000)}… (get_object has the rest)` }
+    const plain = await call('recall')
+    expect(plain).toMatchObject({ context: [whole] })
+    expect(plain.related).toBeUndefined()
+    expect(await call('recall', { topic: '  ' })).toEqual(plain)
+    expect(await call('recall', { topic: 'books', full: true })).toMatchObject({ context: [whole], related: [] })
+    expect((await call('recall', { full: false })).context).toEqual(brief.context)
+  })
+
+  it('recalls what has only some of a topic’s words, after what has them all', async () => {
+    const { store, call, app } = await setup()
+    const page = (title: string, markdown: string, more = {}) => call('create_object', { type: 'Page', title, markdown, ...more })
+    await page('Week menu', 'Nutrição, dieta e proteína em cada refeição.')
+    await page('Nutrição', 'Comer melhor.')
+    await page('Shopping', 'Whey protein, proteína de soja para a dieta.')
+    await page('Trip', 'Mala de mão e passagens, de trem.')
+    await page('Aim', 'The air in the mountains.')
+    // Words are rare or common by how many notes have them, so there are some others.
+    for (let i = 0; i < 20; i++) await page(`Note ${i}`, 'Nothing to see here.')
+    const secret = await page('Dieta secreta', 'Nutrição, dieta e proteína.', { tags: ['private'] })
+    const titles = async (args: Record<string, unknown>) => (await call('recall', args)).related.map((o: { title: string }) => o.title)
+
+    expect(await titles({ topic: 'nutrição dieta proteína' })).toContain('Dieta secreta')
+    const tag = store.listObjects(store.listTypes('s').find((t) => t.system === 'tag')!.id).find((t) => t.title === 'private')!
+    const owner = asUser(app, store, { username: 'owner', spaces: ['s'] })
+    await owner.request('/api/spaces/s/agents', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hiddenTagIds: [tag.id] }) })
+
+    // The one with every word first, then those with some, a title counting more; nothing twice or hidden.
+    expect(await titles({ topic: 'nutrição dieta proteína' })).toEqual(['Week menu', 'Nutrição', 'Shopping'])
+    expect(await titles({ topic: 'nutrição dieta proteína', limit: 2 })).toEqual(['Week menu', 'Nutrição'])
+    expect(await titles({ topic: 'nutrição dieta metas proteína' })).toHaveLength(3)
+    // A chance match, far below the best one, is left out.
+    await page('Sobrancelha: design', 'Design de sobrancelha em casa: sobrancelha, pinça e design.')
+    await page('Furniture', `${'Wood and nails. '.repeat(40)} A design.`)
+    expect(await titles({ topic: 'sobrancelha design curso' })).toEqual(['Sobrancelha: design'])
+    // A hidden object marked as context stays hidden too.
+    store.putSpace({ ...store.getSpace('s')!, agents: { ...store.getSpace('s')!.agents, context: [secret.id] } })
+    expect((await call('recall', { topic: 'dieta' })).context).toEqual([])
+    expect((await call('recall')).context).toEqual([])
+    // Common words match nothing by themselves, and short ones only whole ("ai" is not "air").
+    expect(await titles({ topic: 'plano de e the dentista' })).toEqual([])
+    expect(await titles({ topic: 'ai dentista' })).toEqual([])
+    expect(await titles({ topic: 'air dentista' })).toEqual(['Aim'])
+    // search still asks for every word.
+    expect(await call('search', { query: 'nutrição dieta metas proteína' })).toEqual([])
   })
 
   it('records the agent behind each write, and queries find what agents wrote', async () => {

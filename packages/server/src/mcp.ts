@@ -29,9 +29,11 @@ or the one named by "template", with its questions answered by "answers". Whiteb
 get_board, change it with edit_board (a Mermaid flowchart becomes a board there too).
 Types may have a description the user wrote (list_types; typeDescription in get_object): follow it
 when writing objects of that type. create_type and update_type make and change types (ask first). Properties may be required, and types may ask for a cover or a tag
-(every object must have them): a write without them is refused with what is missing. Start a session with
-recall: the user's instructions for agents, the objects they marked as agent context, and what
-matches a topic. Objects are never deleted for good: trash_object moves one to the trash, where
+(every object must have them): a write without them is refused with what is missing. Call recall
+only when a task depends on the user's life, preferences or notes, never for code, infrastructure
+or general technical questions, and at most once a session: it gives the objects they marked as
+agent context and what matches a topic. After it, use search. Objects are never deleted for good:
+trash_object moves one to the trash, where
 the user can restore it. What an agent writes is recorded as made through its token
 (createdVia, updatedVia: query "createdVia is-not-empty" finds what agents wrote).`
 
@@ -75,8 +77,13 @@ export function mcpServer(tools: AgentTools, version: string): McpServer {
     {
       title: 'Recall',
       description:
-        "Get your bearings in a space in one call: the user's instructions for agents, the objects they marked as agent context (with their properties and text), and with a topic, the objects that match it. Call it first in a session, and with a topic before working on one.",
-      inputSchema: { topic: z.string().optional().describe('Words to find related objects by'), space, limit: z.number().int().min(1).max(50).optional().describe('How many related objects (10 by default)') },
+        "What to know about the user before a task that depends on their life, preferences or notes: their instructions for agents, the objects related to a topic, and the objects they marked as agent context (a profile, goals…). Don't call it for code, infrastructure or general technical questions. Call it at most once a session, with a topic when there is one; after that, use search. With a topic, each context object comes as a short preview: read the ones that matter with get_object, or pass full: true for the text of all. Without a topic, they come with their properties and text.",
+      inputSchema: {
+        topic: z.string().optional().describe('A few words to find related objects by; those with all of them come first, then those with some'),
+        full: z.boolean().optional().describe("Whether context objects come with their properties and text (long) instead of a short preview. Default: false with a topic, true without one"),
+        space,
+        limit: z.number().int().min(1).max(50).optional().describe('How many related objects (10 by default)'),
+      },
       annotations: READ,
     },
     (input) => run(() => tools.recall(strip(input)))
@@ -86,7 +93,7 @@ export function mcpServer(tools: AgentTools, version: string): McpServer {
     'set_agent_context',
     {
       title: 'Set agent context',
-      description: 'Mark an object as agent context (recall returns it to every agent first: a profile, preferences, a project page), or unmark it. Ask the user before marking.',
+      description: 'Mark an object as agent context (recall returns it to agents every time: a profile, preferences, a project page), or unmark it. Ask the user before marking.',
       inputSchema: { id: z.string(), on: z.boolean() },
       annotations: WRITE,
     },
