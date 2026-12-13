@@ -28,7 +28,8 @@ or the one named by "template", with its questions answered by "answers". Whiteb
 "Whiteboard") hold cards of objects, text, sticky notes, shapes, frames and arrows: read one with
 get_board, change it with edit_board (a Mermaid flowchart becomes a board there too).
 Types may have a description the user wrote (list_types; typeDescription in get_object): follow it
-when writing objects of that type. create_type and update_type make and change types (ask first). Properties may be required, and types may ask for a cover or a tag
+when writing objects of that type. create_type and update_type make and change types (ask first). list_types names
+each type's properties; with "type" it gives one's in full. Properties may be required, and types may ask for a cover or a tag
 (every object must have them): a write without them is refused with what is missing. Call recall
 only when a task depends on the user's life, preferences or notes, never for code, infrastructure
 or general technical questions, and at most once a session: it gives the objects they marked as
@@ -53,10 +54,11 @@ const color = z.enum(COLOR_NAMES).nullable().optional().describe(`Its color (a t
 
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean }
 
+/** A tool's answer as JSON, without indentation: in a long list it was a third of what agents read. */
 async function run(work: () => unknown): Promise<Result> {
   try {
     const value = await work()
-    return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] }
+    return { content: [{ type: 'text', text: JSON.stringify(value) }] }
   } catch (error) {
     if (error instanceof AgentError) return { content: [{ type: 'text', text: error.message }], isError: true }
     throw error
@@ -126,8 +128,17 @@ export function mcpServer(tools: AgentTools, version: string): McpServer {
 
   server.registerTool(
     'list_types',
-    { title: 'List types', description: "The types of objects in a space: the user's description of each (how they want its objects written), whether its objects need a cover or a tag (rules), its properties (required ones marked, select options) and how many objects each has.", inputSchema: { space }, annotations: READ },
-    ({ space }) => run(() => tools.types(space))
+    {
+      title: 'List types',
+      description: "The types of objects in a space: the user's description of each (how they want its objects written), whether its objects need a cover or a tag (rules), the names of its properties (and of the required ones) and how many objects each has. Before writing objects of a type or filtering by its properties, pass type to get its properties in full: kinds, select options, relation targets, formulas.",
+      inputSchema: {
+        space,
+        type: z.string().optional().describe('Only this type (name or id), with its properties in full'),
+        full: z.boolean().optional().describe('Whether properties come in full instead of by name. Default: true with a type, false without one (every type in full is long)'),
+      },
+      annotations: READ,
+    },
+    (input) => run(() => tools.types(strip(input)))
   )
 
   const propertyInput = z.object({

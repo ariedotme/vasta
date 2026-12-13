@@ -288,8 +288,8 @@ it, for the server (queries, agents) and the app (tables, cards, the object page
 - Queries filter, sort and show formulas like other fields. The filter operators come from the kind
   of value read from the expression (`formulaKind`; a list compares as text). `querySpace` loads
   the related objects (and tags) that the formulas in a filter or sort read (`queryRelations`).
-- Captures and agents can't set a formula; `get_object` shows its value and `list_types` its
-  expression with names.
+- Captures and agents can't set a formula; `get_object` shows its value and `list_types` (with
+  `type`) its expression with names.
 
 ## Templates and snippets
 

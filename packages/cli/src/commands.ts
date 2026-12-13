@@ -219,7 +219,7 @@ export async function runCommand(argv: string[], call: Call, stdin: () => Promis
     case 'spaces':
       return out(await call('list_spaces'), (spaces: { id: string; name: string; default?: boolean }[]) => spaces.map((s) => `${s.name}${s.default ? ' (default)' : ''}  ${s.id}`).join('\n'))
     case 'types':
-      return out(await call('list_types', space), (types: { name: string; objects: number; properties: { name: string; kind: string; options?: string[]; formula?: string }[] }[]) =>
+      return out(await call('list_types', { ...space, full: true }), (types: { name: string; objects: number; properties: { name: string; kind: string; options?: string[]; formula?: string }[] }[]) =>
         types.map((t) => `${t.name} (${t.objects})${t.properties.length ? `: ${t.properties.map((p) => `${p.name} [${p.kind}${p.options ? `: ${p.options.join(', ')}` : p.formula ? `: ${p.formula}` : ''}]`).join(', ')}` : ''}`).join('\n')
       )
     case 'search': {

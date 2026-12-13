@@ -440,14 +440,19 @@ export class AgentTools {
     return `The user's own instructions for agents, by space. Follow them:\n\n${parts.join('\n\n')}`
   }
 
-  types(spaceQuery?: string) {
-    const space = this.space(spaceQuery)
+  /**
+   * A space's types, with their properties by name only: a long list otherwise. `type` gives one of
+   * them, and `full` all of them, with each property's kind, options and the rest.
+   */
+  types(input: { space?: string; type?: string; full?: boolean } = {}) {
+    const space = this.space(input.space)
+    const only = input.type?.trim() ? this.type(space.id, input.type) : undefined
+    const full = input.full ?? !!only
     const all = this.store.listTypes(space.id)
     const typeNames = new Map(all.map((t) => [t.id, t.name]))
     const counts = this.store.typeCounts(space.id)
-    return this.store
-      .listTypes(space.id)
-      .filter((t) => !t.deletedAt)
+    return all
+      .filter((t) => !t.deletedAt && (!only || t.id === only.id))
       .map((t) => ({
         id: t.id,
         name: t.name,
@@ -456,7 +461,9 @@ export class AgentTools {
         ...(t.description ? { description: t.description } : {}),
         ...(this.rulesOf(t) ? { rules: this.rulesOf(t) } : {}),
         objects: counts[t.id] ?? 0,
-        properties: t.properties.map((p) => describeProperty(p, typeNames, t, all)),
+        ...(full
+          ? { properties: t.properties.map((p) => describeProperty(p, typeNames, t, all)) }
+          : { properties: t.properties.map((p) => p.name), ...(required(t).length ? { required: required(t) } : {}) }),
       }))
   }
 
@@ -493,7 +500,7 @@ export class AgentTools {
   }
 
   private typeView(type: ObjectType) {
-    return this.types(type.spaceId).find((t) => t.id === type.id)!
+    return this.types({ space: type.spaceId, type: type.id })[0]!
   }
 
   /** A new type in a space: its name, a description of how its objects are written, properties and rules. */
@@ -1770,6 +1777,9 @@ function selectValue(def: PropertyDef, value: AgentFilter['value']) {
   const id = (label: string) => def.options.find((o) => o.id === label || fold(o.label) === fold(label))?.id ?? label
   return Array.isArray(value) ? value.map(id) : [id(String(value))]
 }
+
+/** The names of the properties every object of a type must have. */
+const required = (type: ObjectType) => type.properties.filter((p) => p.required && p.kind !== 'formula').map((p) => p.name)
 
 function describeProperty(def: PropertyDef, typeNames: Map<Id, string>, type: ObjectType, types: ObjectType[]) {
   const base = { id: def.id, name: def.name, kind: def.kind, ...(def.required && def.kind !== 'formula' ? { required: true } : {}) }

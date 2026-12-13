@@ -55,6 +55,12 @@ describe('vasta CLI', () => {
     expect(idOf('abc')).toBe('abc')
   })
 
+  it('lists the types with their properties', async () => {
+    const { vasta } = await setup()
+    const lines = (await vasta(['types'])).split('\n')
+    expect(lines.find((l) => l.startsWith('Task ('))).toMatch(/^Task \(0\): .*Status \[select: .+\]/)
+  })
+
   it('recalls the agent context and what matches a topic', async () => {
     const { store, vasta } = await setup()
     await vasta(['new', 'Page', 'About me', '--text', 'I like tea.'])

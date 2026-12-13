@@ -33,6 +33,9 @@ GitHub release page.
   session, and not for code or technical questions. With a topic, the related notes come first and
   each agent context page comes as a short preview instead of its whole text; without a topic, or
   with the new `full: true`, the text comes as before.
+- **Shorter answers for agents.** `list_types` gives each type's properties by name, and in full
+  (kinds, options) for one `type` or with `full: true`. Every MCP tool now answers in JSON without
+  indentation, which is about a third smaller in a long list.
 
 ### Fixed
 
