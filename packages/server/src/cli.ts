@@ -6,6 +6,7 @@
 //   user passwd <username>
 //   user set <username> [--name …] [--tz …|none] [--capture-space <space>|none]
 //   user telegram <username> <telegram user id|none>
+//   user oidc <username> none   disconnect single sign-on (people connect it themselves, in Settings)
 //   user remove <username>
 //   space list
 //   space create <name> --owner <username>
@@ -68,6 +69,7 @@ pnpm vasta user list
 pnpm vasta user passwd <username>
 pnpm vasta user set <username> [--name …] [--tz …|none] [--capture-space <space>|none]
 pnpm vasta user telegram <username> <telegram user id|none>
+pnpm vasta user oidc <username> none
 pnpm vasta user remove <username>
 pnpm vasta space list
 pnpm vasta space create <name> --owner <username>
@@ -148,7 +150,8 @@ async function newPassword(): Promise<string> {
 
 function describeUser(user: User): string {
   const spaces = store.listUserSpaces(user.id).map((s) => `${s.name} (${store.memberRole(s.id, user.id)})`)
-  const extras = [user.timeZone && `tz ${user.timeZone}`, user.telegramUserId !== undefined && `telegram ${user.telegramUserId}`].filter(Boolean)
+  const sso = store.oidcLinks(user.id).map((link) => `single sign-on connected${link.label ? ` as ${link.label}` : ''}`)
+  const extras = [user.timeZone && `tz ${user.timeZone}`, user.telegramUserId !== undefined && `telegram ${user.telegramUserId}`, ...sso].filter(Boolean)
   return `${user.username}  "${user.name}"${extras.length ? `  ${extras.join(', ')}` : ''}\n    spaces: ${spaces.join(', ') || 'none'}`
 }
 
@@ -171,8 +174,8 @@ async function run() {
   }
   if (group === 'user' && command === 'passwd') {
     const user = findUser(arg(2, 'username'))
-    await accounts.setPassword(user.id, await newPassword())
-    console.info(`Changed the password of ${user.username}; their sessions were logged out.`)
+    const disconnected = await accounts.setPassword(user.id, await newPassword())
+    console.info(`Changed the password of ${user.username}; their sessions were logged out.${disconnected ? ' Their single sign-on was disconnected; they can connect it again in Settings.' : ''}`)
     return
   }
   if (group === 'user' && command === 'set') {
@@ -209,6 +212,13 @@ async function run() {
     }
     store.putUser(next)
     console.info(value === 'none' ? `Unlinked Telegram from ${user.username}.` : `Telegram user ${value} now captures as ${user.username}.`)
+    return
+  }
+  if (group === 'user' && command === 'oidc') {
+    const user = findUser(arg(2, 'username'))
+    // Only the person connects (Settings asks for their password); an admin can only take a connection away.
+    if (arg(3, 'none') !== 'none') throw new UsageError('people connect single sign-on themselves, in Settings; this command only takes it away: `user oidc <username> none`')
+    console.info(accounts.unlinkOidc(user.id) ? `Disconnected single sign-on from ${user.username}.` : `${user.username} has no single sign-on connected.`)
     return
   }
   if (group === 'user' && command === 'remove') {

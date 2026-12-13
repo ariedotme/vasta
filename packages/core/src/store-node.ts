@@ -230,6 +230,40 @@ export class NodeStore extends Store {
     this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now)
   }
 
+  // People signed in through an identity provider (OpenID Connect): each links their own account.
+
+  /** The user an identity provider's person (issuer + subject) is connected to. */
+  findOidcUser(issuer: string, subject: string): User | undefined {
+    const row = this.db
+      .prepare('SELECT u.* FROM users u JOIN oidc_users o ON o.user_id = u.id WHERE o.issuer = ? AND o.subject = ?')
+      .get(issuer, subject) as Row | undefined
+    return row ? rowToUser(row) : undefined
+  }
+
+  /** The subject a user is connected as at a provider. */
+  oidcSubject(userId: Id, issuer: string): string | undefined {
+    const row = this.db.prepare('SELECT subject FROM oidc_users WHERE user_id = ? AND issuer = ?').get(userId, issuer) as Row | undefined
+    return row ? (row.subject as string) : undefined
+  }
+
+  /** What a user is connected to, at any provider: the provider's name for the person is for display only. */
+  oidcLinks(userId: Id): { issuer: string; label: string; createdAt: string }[] {
+    const rows = this.db.prepare('SELECT issuer, label, created_at FROM oidc_users WHERE user_id = ? ORDER BY created_at, issuer').all(userId) as Row[]
+    return rows.map((row) => ({ issuer: row.issuer as string, label: (row.label as string | null) ?? '', createdAt: row.created_at as string }))
+  }
+
+  /** Connect a user to a provider's person; throws when that person or that user already has a link at the provider. */
+  linkOidcUser(link: { issuer: string; subject: string; userId: Id; createdAt: string; label?: string }) {
+    this.db
+      .prepare('INSERT INTO oidc_users (issuer, subject, user_id, created_at, label) VALUES (?, ?, ?, ?, ?)')
+      .run(link.issuer, link.subject, link.userId, link.createdAt, link.label || null)
+  }
+
+  /** Disconnect a user from every provider; whether there was a link. */
+  unlinkOidcUser(userId: Id): boolean {
+    return Number(this.db.prepare('DELETE FROM oidc_users WHERE user_id = ?').run(userId).changes) > 0
+  }
+
   putToken(token: ApiToken, hash: string) {
     this.db
       .prepare('INSERT INTO api_tokens (id, user_id, name, hash, scope, created_at) VALUES (?, ?, ?, ?, ?, ?)')
