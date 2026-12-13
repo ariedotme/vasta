@@ -6,6 +6,18 @@ GitHub release page.
 
 ## Unreleased
 
+> **Check your scripts if they call the MCP tools** (directly, or with `vasta tool`). Agents read
+> the tools' descriptions and need nothing.
+>
+> - `list_types`: `properties` is now a list of names (`["Author", "Rating"]`), not of objects, and
+>   the required ones are named in `required`. Pass `full: true` for the answer as it was, or
+>   `type: "Book"` for one type in full.
+> - `recall` with a `topic`: context objects carry a `preview` instead of `text`, `properties` and
+>   `tags`. Pass `full: true` for those.
+>
+> Update the `vasta` command together with the server: an older one lists types without their
+> properties' names.
+
 ### Added
 
 - **An icon color for each object** ([#92](https://github.com/ariedotme/vasta/issues/92)). Next to
@@ -41,7 +53,8 @@ GitHub release page.
   with the new `full: true`, the text comes as before.
 - **Shorter answers for agents.** `list_types` gives each type's properties by name, and in full
   (kinds, options) for one `type` or with `full: true`. Every MCP tool now answers in JSON without
-  indentation, which is about a third smaller in a long list.
+  indentation, which is about a third smaller in a long list. Scripts that read these answers may
+  need a change: see the note at the top.
 
 ### Fixed
 
