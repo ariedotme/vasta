@@ -6,6 +6,8 @@ GitHub release page.
 
 ## Unreleased
 
+## 0.16.0 (2026-12-14)
+
 > **Check your scripts if they call the MCP tools** (directly, or with `vasta tool`). Agents read
 > the tools' descriptions and need nothing.
 >
