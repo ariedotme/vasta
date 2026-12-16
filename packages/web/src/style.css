@@ -111,6 +111,19 @@ html.vasta-popup body {
   background: transparent;
 }
 
+/* A bottom sheet (BottomSheet): full-width rows reach the 44px a finger needs, and text boxes are
+   16px so iOS does not zoom in on them. */
+.vasta-sheet :where(button, a, label).w-full { min-height: 44px; }
+.vasta-sheet :where(input:not([type='checkbox'], [type='radio']), select, textarea) { font-size: 16px; }
+@keyframes vasta-sheet-up { from { transform: translateY(100%); } }
+@keyframes vasta-sheet-fade { from { opacity: 0; } }
+@keyframes vasta-sheet-slide { from { opacity: 0; transform: translateX(1.5rem); } }
+.vasta-sheet { animation: vasta-sheet-up 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.vasta-sheet-backdrop { animation: vasta-sheet-fade 200ms; }
+.vasta-sheet-sub > :not([data-sheet-grabber]) { animation: vasta-sheet-slide 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .vasta-sheet, .vasta-sheet-backdrop, .vasta-sheet-sub > :not([data-sheet-grabber]) { animation: none; }
+}
 /* An object's properties: a table of name | value rows (ObjectPage, ReverseRelations). */
 .vasta-prop-row { display: flex; align-items: flex-start; border-bottom: 1px solid color-mix(in oklab, var(--color-line) 70%, transparent); font-size: 0.875rem; }
 .vasta-prop-row:first-child { border-top: 1px solid color-mix(in oklab, var(--color-line) 70%, transparent); }
