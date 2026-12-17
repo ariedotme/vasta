@@ -15,6 +15,7 @@ const pages = {
   inbox: () => import('./views/InboxView.vue'),
   nutrition: () => import('./views/NutritionView.vue'),
   remind: () => import('./views/RemindView.vue'),
+  share: () => import('./views/ShareView.vue'),
 }
 
 export const router = createRouter({
@@ -42,6 +43,8 @@ export const router = createRouter({
     { path: '/nutrition', component: pages.nutrition },
     // An insistent reminder, answered (also the desktop app's takeover, with ?takeover=1).
     { path: '/remind/:id', component: pages.remind, props: true },
+    // Android PWA Web Share Target landing page (public/sw.js redirects POST /share here).
+    { path: '/share', component: pages.share },
   ],
 })
 

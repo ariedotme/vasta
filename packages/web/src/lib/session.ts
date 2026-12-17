@@ -39,7 +39,7 @@ if (typeof window !== 'undefined') window.addEventListener('vasta:desktop', () =
 /** Offline copies of the user's data kept by the service worker (public/sw.js). */
 async function forgetOfflineData() {
   try {
-    await Promise.all(['vasta-api', 'vasta-media'].map((name) => caches.delete(name)))
+    await Promise.all(['vasta-api', 'vasta-media', 'vasta-share'].map((name) => caches.delete(name)))
   } catch {}
 }
 

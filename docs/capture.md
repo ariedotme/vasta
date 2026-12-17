@@ -309,6 +309,19 @@ In the app, `/` offers `/food` once the space tracks food (the Food type itself 
 `/Food` logs), the foods and recipes are offered at the cursor after an amount, and the line under
 the field says what will be logged.
 
+## Android share target
+
+When Vasta is installed as a web app (PWA) on Android, it registers as a system share target
+(`packages/web/public/manifest.webmanifest` `share_target`, `POST /share` with
+`multipart/form-data`) for links, text and files. The service worker
+(`packages/web/public/sw.js`) intercepts the `POST /share`, stashes the text and files in Cache
+Storage (`vasta-share`) under a one-time id, and redirects (`303`) to `/share?id=…`
+(`views/ShareView.vue`), so reloads or signing in never replay the upload. Confirming saves text
+and links through the normal capture flow (including `/Type …` lines and offline replica fallback
+for text) and files through `POST /api/spaces/:id/captures/file`, logged under the `share`
+channel. iOS Safari does not support `share_target`, so iPhones use the Shortcuts recipe
+(Settings › Capture tokens › Use on iPhone).
+
 ## Inbox
 
 **Inbox** in the sidebar (`/inbox`, `server/src/inbox.ts`) lists what was captured into the daily

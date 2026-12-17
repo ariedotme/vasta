@@ -173,6 +173,7 @@ export const en = {
   'channel.raycast': 'Raycast',
   'channel.browser': 'Browser',
   'channel.desktop': 'Desktop app',
+  'channel.share': 'Share',
 
   // Navigation: TopBar, Sidebar, CommandPalette, NotificationBell -------------
   'nav.location': 'Location',
@@ -395,6 +396,13 @@ export const en = {
   'capture.savedInUnread': '{summary} in {destination}. Could not read {errors}.',
   'capture.todayNoteIn': 'today’s note in {space}',
   'capture.noSpace': 'There is no space to capture into.',
+  'share.title': 'Share to Vasta',
+  'share.space': 'Space',
+  'share.captionPlaceholder': 'Add a note or caption…',
+  'share.hint': 'Saves to today’s note in {space}.',
+  'share.empty': 'Nothing was shared. Share a link, text or file from another app to capture it here.',
+  'share.removeFile': 'Remove file',
+  'share.saving': 'Saving…',
 
   // Pickers -------------------------------------------------------------------
   'picker.typePlaceholder': 'Type…',

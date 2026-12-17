@@ -6,6 +6,14 @@ GitHub release page.
 
 ## Unreleased
 
+### Added
+
+- **Share to Vasta from Android** ([#26](https://github.com/ariedotme/vasta/issues/26)). Installing
+  Vasta as a web app on Android now adds it to the system share sheet for links, text and files,
+  opening a capture screen to review, pick a space and save them into today's note. (iOS Safari
+  still uses the Shortcuts recipe in Settings › Capture tokens.)
+  ([#117](https://github.com/ariedotme/vasta/pull/117), @radhofan)
+
 ## 0.16.0 (2026-12-14)
 
 > **Check your scripts if they call the MCP tools** (directly, or with `vasta tool`). Agents read
