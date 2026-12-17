@@ -1215,6 +1215,18 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return respond(c, () => capturesOf(c).object({ spaceId: space.id, type: type.id, line, text: rest.join('\n'), channel, ...options, ...(answers ? { answers } : {}) }))
   })
 
+  /** Capture a file (multipart: `file`, optional `caption`, `channel`) into today's note of the space. */
+  api.post('/spaces/:id/captures/file', uploadLimit, async (c) => {
+    const space = store.getSpace(c.req.param('id'))
+    if (!space) return c.json({ error: 'not found' }, 404)
+    return respond(c, async () => {
+      const { file, field } = await readUpload(c)
+      const raw = field('channel')
+      const channel = /^[a-z]{1,20}$/.test(raw ?? '') ? raw! : 'app'
+      return capturesOf(c).file({ ...file, spaceId: space.id, channel })
+    })
+  })
+
   /** A line of food, as after /food: `{ text }` (core's logFoodLine, in the user's time zone). */
   api.post('/spaces/:id/food-line', async (c) => {
     const space = store.getSpace(c.req.param('id'))

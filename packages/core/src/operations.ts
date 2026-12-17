@@ -264,6 +264,7 @@ const CHANNEL_ICONS: Record<string, string> = {
   raycast: 'ph:command',
   browser: 'ph:browser',
   desktop: 'ph:desktop',
+  share: 'ph:share-network',
 }
 
 export const channelIcon = (channel: string): Icon => ({ kind: 'icon', value: CHANNEL_ICONS[channel] ?? 'ph:tray-arrow-down' })

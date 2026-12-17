@@ -82,6 +82,24 @@ describe('file uploads', () => {
     const tooBig = await app.request('/api/spaces/s/files', upload(big))
     expect(tooBig.status).toBe(413)
   })
+
+  it('captures a file into today’s note with the given channel and caption', async () => {
+    const { app, store } = setup()
+    const response = await app.request(
+      '/api/spaces/s/captures/file',
+      upload(new File([png()], 'receipt.png', { type: 'image/png' }), { channel: 'share', caption: 'Lunch receipt' })
+    )
+    expect(response.status).toBe(201)
+    const body = (await response.json()) as { dailyNoteId?: string; objects: ObjectRecord[] }
+    expect(body.dailyNoteId).toBeTruthy()
+    expect(body.objects).toHaveLength(1)
+    expect(body.objects[0]!.typeId).toBe(builtinTypeId('s', 'image'))
+    const note = store.getObject(body.dailyNoteId!)
+    const callout = note?.content.body?.content.find((node) => node.type === 'callout')
+    expect((callout?.attrs?.capture as { channel?: string } | undefined)?.channel).toBe('share')
+    // Spaces the user is not in look like they do not exist.
+    expect((await app.request('/api/spaces/other/captures/file', upload(new File([png()], 'a.png', { type: 'image/png' })))).status).toBe(404)
+  })
 })
 
 describe('image sizes', () => {

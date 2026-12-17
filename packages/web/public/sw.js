@@ -14,6 +14,7 @@ const SHELL = 'vasta-shell'
 const ASSETS = 'vasta-assets'
 const MEDIA = 'vasta-media'
 const API = 'vasta-api'
+const SHARE = 'vasta-share'
 // A build has some 85 assets (the app fetches them all for offline use), so this keeps a few builds.
 const MAX_ASSETS = 300
 
@@ -72,9 +73,47 @@ async function cacheFirst(request, cacheName, limit) {
   return response
 }
 
+/**
+ * Receive a Web Share Target POST (/share) from Android, stash its fields and files in Cache
+ * Storage under a one-time id, and redirect (303) to /share?id=… so the app reads and saves it
+ * (and a reload or login screen never replays the POST).
+ */
+async function receiveShare(request) {
+  try {
+    const form = await request.formData()
+    const field = (name) => {
+      const value = form.get(name)
+      return typeof value === 'string' ? value : ''
+    }
+    const title = field('title')
+    const text = field('text')
+    const url = field('url')
+    const files = form.getAll('files').filter((item) => item instanceof File && item.size > 0)
+    const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const cache = await caches.open(SHARE)
+    const saved = []
+    for (let index = 0; index < files.length; index++) {
+      const file = files[index]
+      const key = `/__share/${id}/file/${index}`
+      await cache.put(key, new Response(file, { headers: { 'content-type': file.type || 'application/octet-stream' } }))
+      saved.push({ key, name: file.name || `file-${index + 1}`, type: file.type || '' })
+    }
+    await cache.put(
+      `/__share/${id}/meta`,
+      new Response(JSON.stringify({ title, text, url, files: saved }), { headers: { 'content-type': 'application/json' } })
+    )
+    return Response.redirect(`/share?id=${encodeURIComponent(id)}`, 303)
+  } catch {
+    return Response.redirect('/share', 303)
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
+  if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share') {
+    return event.respondWith(receiveShare(request))
+  }
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/desktop/')) return
   if (request.mode === 'navigate') return event.respondWith(networkFirst(request, SHELL, '/'))
