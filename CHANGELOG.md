@@ -12,6 +12,7 @@ GitHub release page.
   Vasta as a web app on Android now adds it to the system share sheet for links, text and files,
   opening a capture screen to review, pick a space and save them into today's note. (iOS Safari
   still uses the Shortcuts recipe in Settings › Capture tokens.)
+  ([#117](https://github.com/ariedotme/vasta/pull/117), @radhofan)
 
 ## 0.16.0 (2026-12-14)
 
