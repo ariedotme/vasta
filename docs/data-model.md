@@ -282,8 +282,11 @@ it, for the server (queries, agents) and the app (tables, cards, the object page
   to: its `reverseName`, else the pointing type's plural name (`reverseFields`; two with the same
   name get the relation's name after it, "Tasks (Project)"). On a project, `{Tasks}` is the tasks
   whose Project points to it and `{Tasks.Done}` whether each is done, so progress reads
-  `countif({Tasks.Done}, true) / count({Tasks})`. Stored as `{~project}`, a tilde before the
-  relation's id. Only relations that name the type among their targets count (a relation to any
+  `countif({Tasks.Done}, true) / count({Tasks})`. Stored as `{~task/project}`: a tilde, the
+  pointing type's id, a slash and the relation's id, so two types whose relations share an id (a
+  Task's and a Milestone's `project`) stay apart (`reverseFieldId`). The older `{~project}` still
+  reads when only one relation matches. Deleting a property warns about the formulas of every type
+  that read it (`formulasUsing`). Only relations that name the type among their targets count (a relation to any
   type would add a field to every type). The objects come from the links index
   (`Store.referrers`), the same on the server and in the app's replica.
 - Values: numbers, text, true/false, dates, lists (a multiple relation or select, tags, a relation

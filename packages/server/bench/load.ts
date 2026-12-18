@@ -46,7 +46,7 @@ const book: ObjectType = { ...bookBase, properties: [...bookBase.properties, { i
 store.putType(book)
 // Projects, each with its progress read from the tasks pointing to it (the other side of their Project relation).
 const projectBase = newType(space.id, { name: 'Project', pluralName: 'Projects' }, randomUUID(), at)
-const project: ObjectType = { ...projectBase, properties: [...projectBase.properties, { id: 'progress', kind: 'formula', name: 'Progress', expression: 'countif({~project.done}, true) / count({~project})' }] }
+const project: ObjectType = { ...projectBase, properties: [...projectBase.properties, { id: 'progress', kind: 'formula', name: 'Progress', expression: `countif({~${task.id}/project.done}, true) / count({~${task.id}/project})` }] }
 store.putType(project)
 store.putType({ ...task, properties: [...task.properties, { id: 'project', kind: 'relation', name: 'Project', targetTypeIds: [project.id], multiple: false }] })
 const projects = Array.from({ length: Math.max(1, Math.round(count / 200)) }, (_, i) => store.putObject(newObject(project, { title: `Project ${i}` }, randomUUID(), at)))

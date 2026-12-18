@@ -9,6 +9,7 @@ import {
   formulaText,
   formulaToNames,
   formulaUses,
+  formulasUsing,
   parseFormula,
   queryRelations,
   runQuery,
@@ -270,11 +271,13 @@ describe('the other side of a relation', () => {
   })
 
   it('names the other side by its reverse name, else the pointing type\'s plural name', () => {
-    expect(formulaFromNames('countif({Jobs.Done}, true) / count({Jobs}) + count({Reviews})', project, all)).toBe('countif({~project.done}, true) / count({~project}) + count({~reviewOf})')
+    expect(formulaFromNames('countif({Jobs.Done}, true) / count({Jobs}) + count({Reviews})', project, all)).toBe('countif({~job/project.done}, true) / count({~job/project}) + count({~job/reviewOf})')
+    expect(formulaToNames('sum({~job/project.hours}) + count({~job/reviewOf})', project, all)).toBe('sum({Jobs.Hours}) + count({Reviews})')
+    // The older form, without the pointing type, still reads.
     expect(formulaToNames('sum({~project.hours}) + count({~reviewOf})', project, all)).toBe('sum({Jobs.Hours}) + count({Reviews})')
     const twice = type('job', 'Job', [...job.properties, { id: 'client', kind: 'relation', name: 'Client', targetTypeIds: ['project'], multiple: false }])
     expect(formulaToNames('{~project} + {~client}', project, [project, twice])).toBe('{Jobs (Project)} + {Jobs (Client)}')
-    expect(formulaFromNames('{Jobs (Client)}', project, [project, twice])).toBe('{~client}')
+    expect(formulaFromNames('{Jobs (Client)}', project, [project, twice])).toBe('{~job/client}')
   })
 
   it('checks, types and lists what the other side reads', () => {
@@ -289,7 +292,45 @@ describe('the other side of a relation', () => {
     expect(kindOn('{~project.hours}')).toBe('list')
     expect(kindOn('countif({~project.done}, true)')).toBe('number')
     expect([...formulaReferences(project.properties[0] as FormulaPropertyDef, all)]).toEqual(['~project'])
-    expect(formulaUses('count({~project})', 'project')).toBe(true)
+    expect(formulaUses('count({~project})', 'project')).toBe(false)
+    expect(formulaUses('{project.hours}', 'project')).toBe(true)
+  })
+
+  it('tells apart two types whose relations to it share an id', () => {
+    const milestone = type('milestone', 'Milestone', [
+      { id: 'project', kind: 'relation', name: 'Project', targetTypeIds: ['project'], multiple: false },
+      { id: 'hours', kind: 'number', name: 'Hours' },
+    ])
+    const both = [project, job, milestone]
+    const m1 = obj('m1', 'milestone', { title: 'Beta', props: { project: { kind: 'relation', value: ['p'] }, hours: { kind: 'number', value: 10 } } })
+    const shared: QueryContext = {
+      ...context,
+      types: new Map(both.map((t) => [t.id, t])),
+      referrers: (id, relation) => [...jobs.values(), m1].filter((o) => o.props[relation]?.kind === 'relation' && (o.props[relation]!.value as string[]).includes(id)),
+    }
+    const read = (expression: string) => formulaText(evaluateFormula(p, formula('f', 'F', expression), shared))
+    expect(formulaFromNames('count({Jobs}) + count({Milestones}) + sum({Milestones.Hours})', project, both)).toBe('count({~job/project}) + count({~milestone/project}) + sum({~milestone/project.hours})')
+    expect(formulaToNames('count({~job/project}) + count({~milestone/project})', project, both)).toBe('count({Jobs}) + count({Milestones})')
+    expect(read('count({~job/project})')).toBe('3')
+    expect(read('count({~milestone/project})')).toBe('1')
+    expect(read('sum({~milestone/project.hours})')).toBe('10')
+    // Without the type there is no telling which one is meant.
+    expect(checkFormula('count({~project})', project, both)).toMatch(/no field/)
+  })
+
+  it('finds the formulas of every type that read a property, before it is deleted', () => {
+    const order = type('order', 'Order', [
+      { id: 'job', kind: 'relation', name: 'Job', targetTypeIds: ['job'], multiple: false },
+      formula('jobHours', 'Job hours', '{job.hours}'),
+    ])
+    const own = type('job', 'Job', [...job.properties, formula('double', 'Double', '{hours} * 2')])
+    const types = [project, own, order]
+    const names = (id: string) => formulasUsing(own.properties.find((d) => d.id === id)!, own, types).map((u) => `${u.type.name}: ${u.formula.name}`)
+    expect(names('project')).toEqual(['Project: Progress'])
+    expect(names('hours')).toEqual(['Job: Double', 'Order: Job hours'])
+    expect(names('notes')).toEqual([])
+    const reads = type('project', 'Project', [formula('total', 'Total', 'sum({~job/project.hours})')])
+    expect(formulasUsing(own.properties.find((d) => d.id === 'hours')!, own, [reads, own]).map((u) => u.formula.name)).toEqual(['Total', 'Double'])
   })
 
   it('counts values equal to one', () => {
