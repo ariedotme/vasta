@@ -167,9 +167,10 @@ export function telegramAccess(options: { store: NodeStore; accounts: AccountSer
       return accounts.captureFor(user).scoped({ defaultSpaceId: space.id })
     },
     space(sender: TelegramSender, name: string): string | undefined {
-      if (sender.private) return 'In a private chat, what you send goes to your capture space (Settings › Account). Send /space <name> in a group, or in one of its topics, to link it to a space.'
+      // Someone not linked to Vasta is ignored, as with every other message, private chats included.
       const user = senderUser(sender)
       if (!user) return undefined
+      if (sender.private) return 'In a private chat, what you send goes to your capture space (Settings › Account). Send /space <name> in a group, or in one of its topics, to link it to a space.'
       if (!channels.allowedChats().some((c) => c.id === sender.chatId)) {
         return `First add this chat to the bot's chats in Vasta (Settings › Telegram, chat id ${sender.chatId}), then send /space again.`
       }
@@ -182,12 +183,25 @@ export function telegramAccess(options: { store: NodeStore; accounts: AccountSer
           : `${Where(sender)} is not linked to a space: what each person sends goes to their own capture space. Send /space <name> to link it.`
       }
       const level = { ...(sender.chatTitle ? { chatTitle: sender.chatTitle } : {}), ...(sender.threadId !== undefined ? { threadId: sender.threadId } : {}), ...(sender.topicTitle ? { title: sender.topicTitle } : {}) }
-      // The link set at this level (the topic's own, or the chat's): only its space's members, or the
-      // server's first account, change it.
+      // Links are changed by the owners and editors of the spaces they touch (not by contributors), or
+      // by the server's first account. The link set at this level: the topic's own, or the chat's.
+      const admin = accounts.isServerAdmin(user.id)
       const chat = channels.allowedChats().find((c) => c.id === sender.chatId)
       const ownId = sender.threadId === undefined ? chat?.spaceId : chat?.topics?.find((t) => t.threadId === sender.threadId)?.spaceId
       const own = ownId ? store.getSpace(ownId) : undefined
-      if (own && !accounts.canUse(user.id, own.id) && !accounts.isServerAdmin(user.id)) return `Only members of the space ${where(sender)} goes to can change it.`
+      if (own && !admin && !accounts.canChange(user.id, own.id)) {
+        return accounts.canUse(user.id, own.id)
+          ? `Only owners and editors of the space ${where(sender)} goes to can change it.`
+          : `Only members of the space ${where(sender)} goes to can change it.`
+      }
+      // A topic of a chat linked to a space takes that space's messages away from it, so the chat's
+      // space has the same say (an unlinked chat's topics are each linked on their own).
+      const chatSpace = sender.threadId !== undefined && chat?.spaceId ? store.getSpace(chat.spaceId) : undefined
+      if (chatSpace && !admin && !accounts.canChange(user.id, chatSpace.id)) {
+        return accounts.canUse(user.id, chatSpace.id)
+          ? 'Only owners and editors of the space this chat goes to can change where its topics go.'
+          : 'Only members of the space this chat goes to can change where its topics go.'
+      }
       if (/^(none|off)$/i.test(wanted)) {
         if (!ownId) return `${Where(sender)} has no link of its own to remove.`
         channels.linkSpace(sender.chatId, { ...level, spaceId: null })
@@ -196,6 +210,7 @@ export function telegramAccess(options: { store: NodeStore; accounts: AccountSer
       }
       const space = store.listUserSpaces(user.id).find((s) => fold(s.name) === fold(wanted))
       if (!space) return `You have no space called “${wanted}”.`
+      if (!accounts.canChange(user.id, space.id)) return `Only owners and editors of “${space.name}” can send a chat or topic there.`
       channels.linkSpace(sender.chatId, { ...level, spaceId: space.id })
       return `Linked: what members of “${space.name}” send in ${where(sender)} now goes there. Messages from anyone else are not saved.`
     },

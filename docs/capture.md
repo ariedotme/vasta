@@ -63,7 +63,7 @@ kept in the database (`meta` keys `telegram.allowedChats` and `telegram.ignoredC
 `GET /api/auth/channels`, `PUT /api/auth/channels/telegram` with `{ allowedChats: [{ id, title? }] }`.
 
 **Spaces per chat or topic**: one bot can serve several spaces from one group, such as a forum
-group with a topic per company. In a chat on the list, a member of a space sends `/space Acme`:
+group with a topic per company. In a chat on the list, an owner or editor of a space sends `/space Acme`:
 the whole chat (sent outside a topic, or in the General topic) or the forum topic it was sent in
 is linked to that space, matched by name among the sender's spaces, ignoring case and accents.
 
@@ -73,8 +73,14 @@ is linked to that space, matched by name among the sender's spaces, ignoring cas
   gets "Not saved: this topic goes to a space you don't have access to", and nothing is saved
   anywhere.
 - `/space` alone says where messages go; `/space none` removes the link at that level (the topic's
-  own, or the chat's). Only members of the linked space, or the server's first account, change or
-  remove a link.
+  own, or the chat's). Only owners and editors of the linked space, or the server's first account,
+  change or remove a link. Contributors capture into a linked space only what their role allows,
+  and cannot link, change or unlink (`AccountService.canChange`).
+- When the whole chat is linked to a space, its topics belong to that space too: linking a topic
+  elsewhere, or unlinking it, also takes an owner or editor of the chat's space. For one shared
+  group with a topic per company, leave the chat itself unlinked and link each topic.
+- Someone who is not linked to Vasta gets no answer to `/space`, as with every other message,
+  private chats included.
 - The bot's replies, and the messages it sends on its own in a chat (such as "Why not today?"),
   stay in the topic.
 - The Bot API cannot list a group's topics, which is why links are made from inside the topic. The

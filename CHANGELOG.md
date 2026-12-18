@@ -9,13 +9,15 @@ GitHub release page.
 ### Added
 
 - **Telegram: send a group, or one of its topics, to a space.** In a group the bot listens in, a
-  member of a space sends `/space Acme` to link the whole chat, or the forum topic it is sent in,
-  to that space: what members of Acme send there is saved in Acme, not in their capture space.
-  Anyone else who writes there gets a reply that they don't have access to that space, and nothing
-  is saved. A topic's space wins over the chat's; `/space` alone says where messages go,
-  `/space none` removes the link. Settings › Telegram shows the links under each chat, to rename
-  or remove. Private chats keep going to your capture space, and the bot's replies stay in the
-  topic. ([#111](https://github.com/ariedotme/vasta/pull/111), @lugopt)
+  member of a space sends `/space Acme` to link the whole chat, or the forum topic it is sent in, to
+  that space: what members of Acme send there is saved in Acme, not in their capture space. Anyone
+  else who writes there gets a reply that they don't have access to that space, and nothing is
+  saved. Links are made and changed by the space's owners and editors (a topic of a linked chat by
+  those of the chat's space too), not by contributors. A topic's space wins over the chat's;
+  `/space` alone says where messages go, `/space none` removes the link. Settings › Telegram shows
+  the links under each chat, to rename or remove. Private chats keep going to your capture space,
+  and the bot's replies stay in the topic. ([#111](https://github.com/ariedotme/vasta/pull/111),
+  @lugopt)
 
 ### Changed
 

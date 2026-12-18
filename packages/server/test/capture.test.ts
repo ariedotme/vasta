@@ -401,9 +401,8 @@ describe('Telegram bot', () => {
     ])
     expect(texts('acme')).toEqual(['for acme'])
     expect(texts('s')).toEqual(['in general', 'another topic'])
-    // Private chats keep going to the capture space.
-    const privately = await send({ update_id: 200, message: { message_id: 200, chat: { id: 7, type: 'private' }, from: { id: 7 }, date: 0, text: '/space Acme' } })
-    expect(privately[0]!.text).toMatch(/^In a private chat/)
+    // A private chat that is not on the bot's list is ignored, /space included.
+    expect(await send({ update_id: 200, message: { message_id: 200, chat: { id: 7, type: 'private' }, from: { id: 7 }, date: 0, text: '/space Acme' } })).toEqual([])
 
     // Settings shows the links (the space's name only to its members), renames and removes them, and makes none.
     const state = await (await app.request('/api/auth/channels')).json()
@@ -416,6 +415,50 @@ describe('Telegram bot', () => {
 
     expect(await send(inTopic(10, '/space none', 7), inTopic(10, 'after unlinking', 7))).toEqual([{ thread: 10, text: 'Unlinked. What people send in this topic now goes to their own capture space.' }])
     expect(texts('s')).toEqual(['in general', 'another topic', 'after unlinking'])
+  })
+
+  it('lets only owners and editors of the spaces involved change links, and ignores /space from strangers', async () => {
+    const { capture, store, raw } = setup()
+    const accounts = new AccountService({ store, capture })
+    const arie = store.listUsers()[0]!
+    store.putUser({ ...arie, telegramUserId: 7 })
+    store.putSpace({ id: 'acme', name: 'Acme', sidebar: [], createdAt: '2026-10-18T12:00:00.000Z' })
+    for (const type of createBuiltinTypes('acme', '2026-10-18T00:00:00.000Z')) store.putType(type)
+    store.putMember({ spaceId: 'acme', userId: arie.id, role: 'owner', createdAt: '2026-10-18T00:00:00.000Z' })
+    // Ana is in Space only; Bea is in Space and an editor of Acme.
+    const ana = asUser(raw, store, { username: 'ana', spaces: ['s'] })
+    store.putUser({ ...ana.user, telegramUserId: 8 })
+    const bea = asUser(raw, store, { username: 'bea', spaces: ['s'] })
+    store.putUser({ ...bea.user, telegramUserId: 9 })
+    store.putMember({ spaceId: 'acme', userId: bea.user.id, role: 'editor', createdAt: '2026-10-18T00:00:00.000Z' })
+
+    let id = 0
+    const message = (thread: number | undefined, text: string, from: number, type: 'supergroup' | 'private' = 'supergroup'): TelegramUpdate => ({
+      update_id: 100 + ++id,
+      message: {
+        message_id: id, chat: type === 'private' ? { id: from, type } : { id: -500, type, title: 'Companies' }, from: { id: from }, date: 0, text,
+        ...(thread ? { message_thread_id: thread, is_topic_message: true } : {}),
+      },
+    })
+    const send = async (...updates: TelegramUpdate[]) => {
+      const telegram = fakeTelegram(updates)
+      store.setMeta('telegram.offset', '0')
+      await new TelegramBot({ token: 't', ...telegramAccess({ store, accounts, allowedChatIds: [-500, 7, 99] }), store, fetch: telegram.fetch, log: quiet }).pollOnce(undefined, 0)
+      return telegram.calls.filter((c) => c.method === 'sendMessage').map((c) => c.body.text)
+    }
+
+    // Someone not linked to Vasta gets no answer, in a private chat as anywhere else; a linked sender
+    // is told that private chats go to the capture space.
+    expect(await send(message(undefined, '/space', 99, 'private'), message(undefined, '/space Acme', 99))).toEqual([])
+    expect(await send(message(undefined, '/space Acme', 7, 'private'))).toEqual([expect.stringMatching(/^In a private chat/)])
+
+    // The whole chat goes to Acme; a topic of it then takes Acme's say too.
+    expect(await send(message(undefined, '/space acme', 7))).toEqual(['Linked: what members of “Acme” send in this chat now goes there. Messages from anyone else are not saved.'])
+    expect(await send(message(20, '/space Space', 8), message(20, '/space Space', 9))).toEqual([
+      'Only members of the space this chat goes to can change where its topics go.',
+      'Linked: what members of “Space” send in this topic now goes there. Messages from anyone else are not saved.',
+    ])
+    expect(await send(message(20, '/space none', 9))).toEqual(["Unlinked. What people send in this topic now goes to the chat's space, “Acme”."])
   })
 
   it('links a sender with a code from the app, even before anyone is linked', async () => {
