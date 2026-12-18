@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   ASSIGNEE_PROPERTY_ID,
   SYNC_PROTOCOL,
@@ -20,6 +20,7 @@ import {
   type ObjectRecord,
   type ObjectType,
 } from '@vasta/core'
+import { mediaKey } from '@vasta/core/media'
 import { NodeMediaStore } from '@vasta/core/media-node'
 import { NodeStore } from '@vasta/core/node'
 import { Y, writeContent, type JsonDoc } from '@vasta/editor-schema/yjs'
@@ -225,6 +226,47 @@ describe('contributors', () => {
     expect(() => runAs(intern.user.id, () => store.putObject({ ...store.getObject(mine.id)!, title: 'No' }))).toThrow(WriteRefused)
     runAs(intern.user.id, () => store.putSpace({ ...store.getSpace('own')!, name: 'My notes' }))
     expect(store.getSpace('own')!.name).toBe('My notes')
+  })
+
+  it('are refused before the server fetches pages, syncs feeds or stores files for them', async () => {
+    const { store, app, media, intern } = setup()
+    const fetched = vi.spyOn(globalThis, 'fetch')
+    try {
+      const refusal = async (response: Response) => [response.status, ((await response.json()) as { error: string }).error]
+      const weblink = store.putObject(newObject(store.getType(builtinTypeId('s', 'weblink'))!, { title: 'A page', props: {} }, 'link', AT))
+      const weblinks = 'contributors cannot save or refresh weblinks'
+      expect(await refusal(await intern.request('/api/spaces/s/weblinks', json({ url: 'https://example.com/a' })))).toEqual([403, weblinks])
+      expect(await refusal(await intern.request(`/api/objects/${weblink.id}/weblink`, json({ url: 'https://example.com/b' }, 'PUT')))).toEqual([403, weblinks])
+      expect(await refusal(await intern.request(`/api/objects/${weblink.id}/refresh-link`, { method: 'POST' }))).toEqual([403, weblinks])
+      expect(await refusal(await intern.request(`/api/objects/${weblink.id}/readable`, { method: 'POST' }))).toEqual([403, weblinks])
+
+      store.putCalendarSource({ id: 'holidays', spaceId: 's', name: 'Holidays', url: 'https://calendar.example/h.ics', enabled: true, createdAt: AT })
+      expect(await refusal(await intern.request('/api/calendar-sources/holidays/sync', { method: 'POST' }))).toEqual([403, 'contributors cannot sync calendar subscriptions'])
+      expect(fetched).not.toHaveBeenCalled()
+
+      // Files for an import: refused for the space they are for, and without one for someone who
+      // is a contributor in every space they have. The intern owns a space of their own, so may.
+      const data = new Uint8Array([4, 5, 6])
+      const key = mediaKey(data, 'photo.png')
+      const putFile = (who: typeof intern, query = '') => who.request(`/api/import/media/${key}${query}`, { method: 'PUT', body: data })
+      expect(await refusal(await putFile(intern, '?space=s'))).toEqual([403, 'contributors cannot upload files'])
+      const guest = asUser(app, store, { username: 'guest', spaces: ['s'], role: 'contributor' })
+      expect(await refusal(await putFile(guest))).toEqual([403, 'contributors cannot upload files'])
+      expect(await media.has(key)).toBe(false)
+      expect((await putFile(intern)).status).toBe(204)
+      expect(await media.has(key)).toBe(true)
+      expect(await refusal(await intern.request('/api/spaces/s/import/capacities', json({ markdown: {}, media: {} })))).toEqual([403, 'contributors cannot import notes'])
+    } finally {
+      fetched.mockRestore()
+    }
+  })
+
+  it('cannot move an object into a space where they are a contributor', () => {
+    const { store, intern } = setup()
+    // The intern owns "own" and is a contributor in "s".
+    const page = runAs(intern.user.id, () => store.putObject(newObject(store.getType(builtinTypeId('own', 'page'))!, { title: 'Draft', props: {} }, 'draft', AT)))
+    expect(() => runAs(intern.user.id, () => store.putObject({ ...page, spaceId: 's', typeId: builtinTypeId('s', 'page') }))).toThrow('contributors cannot move objects into this space')
+    expect(store.getObject(page.id)!.spaceId).toBe('own')
   })
 
   it('are a role owners can give, by API and invite', async () => {

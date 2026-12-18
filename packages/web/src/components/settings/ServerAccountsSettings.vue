@@ -134,6 +134,7 @@ async function copy() {
           <option v-for="space in workspace.spaces" :key="space.id" :value="space.id">{{ t('settings.server.joinSpace', { name: space.name }) }}</option>
         </select>
         <select v-if="spaceId" v-model="role" class="rounded-lg border border-line bg-surface px-2 py-1.5 text-sm outline-none" :title="t('settings.server.roleSelectTitle')">
+          <option value="contributor">{{ t('settings.server.asContributor') }}</option>
           <option value="editor">{{ t('settings.server.asEditor') }}</option>
           <option value="owner">{{ t('settings.server.asOwner') }}</option>
         </select>

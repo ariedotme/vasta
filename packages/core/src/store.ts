@@ -684,11 +684,15 @@ export class Store {
 
   /**
    * A contributor's write (contributors.ts) is refused whole unless it changes only comments and
-   * the properties the type opens to them. `textChanged`: the write changes the rich text.
+   * the properties the type opens to them. `textChanged`: the write changes the rich text. An
+   * object moving between spaces is checked against both: an owner of the one it leaves who is a
+   * contributor in the one it enters could otherwise create objects there.
    */
   private checkContributor(before: ObjectRecord | undefined, after: ObjectRecord, textChanged: boolean) {
     const actor = this.actor?.()
-    if (!actor || this.actorRole(before?.spaceId ?? after.spaceId) !== 'contributor') return
+    if (!actor) return
+    if (before && before.spaceId !== after.spaceId && this.actorRole(after.spaceId) === 'contributor') throw new WriteRefused('contributors cannot move objects into this space')
+    if (this.actorRole(before?.spaceId ?? after.spaceId) !== 'contributor') return
     const problem = contributorWriteProblem(before, after, this.getType(before?.typeId ?? after.typeId), actor, textChanged)
     if (problem) throw new WriteRefused(problem)
   }

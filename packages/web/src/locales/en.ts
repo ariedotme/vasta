@@ -1827,6 +1827,7 @@ export const en = {
   'settings.server.noSharedSpace': 'No shared space',
   'settings.server.joinSpace': 'Join “{name}”',
   'settings.server.roleSelectTitle': 'As what',
+  'settings.server.asContributor': 'as contributor',
   'settings.server.asEditor': 'as editor',
   'settings.server.asOwner': 'as owner',
   'settings.server.createInvite': 'Create invite link',

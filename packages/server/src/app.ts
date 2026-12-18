@@ -832,6 +832,18 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   api.put('/import/media/:key', uploadLimit, async (c) => {
     const key = c.req.param('key')
     if (!isMediaKey(key)) return c.json({ error: 'not a media key' }, 400)
+    // Files go straight into the media store, before any object refers to them: refuse a
+    // contributor first (contributors.ts). The space they are for (`?space=`, the app's import)
+    // decides; without one (a transfer), only someone who is a contributor in all their spaces.
+    const userId = userOf(c).id
+    const forSpace = c.req.query('space')
+    if (forSpace) {
+      if (!users.canUse(userId, forSpace)) return c.json({ error: 'not found' }, 404)
+      store.refuseContributor(forSpace, 'upload files')
+    } else {
+      const spaces = store.listUserSpaces(userId)
+      if (spaces.length && spaces.every((space) => store.memberRole(space.id, userId) === 'contributor')) throw new WriteRefused('contributors cannot upload files')
+    }
     const data = new Uint8Array(await c.req.arrayBuffer())
     if (mediaKey(data, key) !== key) return c.json({ error: 'the file does not match its key' }, 400)
     await media.put(data, key)
@@ -847,6 +859,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   api.post('/spaces/:id/import/capacities', bodyLimit({ maxSize: MAX_CAPACITIES_IMPORT_BYTES, onError: (c) => c.json({ error: 'the export is too large' }, 413) }), async (c) => {
     const space = store.getSpace(c.req.param('id'))
     if (!space) return c.json({ error: 'not found' }, 404)
+    store.refuseContributor(space.id, 'import notes')
     const body = await c.req.json<{ markdown?: unknown; media?: unknown }>().catch(() => undefined)
     if (!body?.markdown || typeof body.markdown !== 'object') return c.json({ error: 'send { markdown, media }' }, 400)
     const markdown = Object.fromEntries(Object.entries(body.markdown).filter((e): e is [string, string] => typeof e[1] === 'string'))
@@ -1226,7 +1239,14 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   })
 
   // Weblinks -----------------------------------------------------------------
+  // Saving or refreshing a weblink fetches the page and stores its preview image before the object
+  // is written, so a contributor is refused before any of that (contributors.ts).
+  const refuseContributorOn = (objectId: Id) => {
+    const spaceId = store.objectSpaceId(objectId)
+    if (spaceId) store.refuseContributor(spaceId, 'save or refresh weblinks')
+  }
   const weblinkResponse = async (c: Context, run: () => Promise<ObjectRecord>) => {
+    refuseContributorOn(c.req.param('id') ?? '')
     try {
       return c.json(await run())
     } catch (error) {
@@ -1239,6 +1259,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   api.post('/spaces/:id/weblinks', async (c) => {
     const space = store.getSpace(c.req.param('id'))
     if (!space) return c.json({ error: 'not found' }, 404)
+    store.refuseContributor(space.id, 'save or refresh weblinks')
     const body = await c.req.json<{ url?: string; title?: string }>().catch(() => ({}) as { url?: string; title?: string })
     try {
       const { object, created } = await links.save(space.id, { url: body.url ?? '', ...(body.title ? { title: body.title } : {}) })
@@ -1386,7 +1407,9 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   })
 
   api.post('/calendar-sources/:id/sync', async (c) => {
-    if (!store.getCalendarSource(c.req.param('id'))) return c.json({ error: 'not found' }, 404)
+    const source = store.getCalendarSource(c.req.param('id'))
+    if (!source) return c.json({ error: 'not found' }, 404)
+    store.refuseContributor(source.spaceId, 'sync calendar subscriptions')
     return c.json(await syncAndReturn(c.req.param('id')))
   })
 

@@ -1827,6 +1827,7 @@ export const ptBR: Messages = {
   'settings.server.noSharedSpace': 'Sem espaço compartilhado',
   'settings.server.joinSpace': 'Entrar em “{name}”',
   'settings.server.roleSelectTitle': 'Como',
+  'settings.server.asContributor': 'como colaborador',
   'settings.server.asEditor': 'como editor',
   'settings.server.asOwner': 'como proprietário',
   'settings.server.createInvite': 'Criar link de convite',

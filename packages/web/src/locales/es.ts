@@ -1827,6 +1827,7 @@ export const es: Messages = {
   'settings.server.noSharedSpace': 'Sin espacio compartido',
   'settings.server.joinSpace': 'Unirse a “{name}”',
   'settings.server.roleSelectTitle': 'Como',
+  'settings.server.asContributor': 'como colaborador',
   'settings.server.asEditor': 'como editor',
   'settings.server.asOwner': 'como propietario',
   'settings.server.createInvite': 'Crear enlace de invitación',

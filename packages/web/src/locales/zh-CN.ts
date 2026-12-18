@@ -1827,6 +1827,7 @@ export const zhCN: Messages = {
   'settings.server.noSharedSpace': '不共享空间',
   'settings.server.joinSpace': '加入“{name}”',
   'settings.server.roleSelectTitle': '空间角色',
+  'settings.server.asContributor': '作为贡献者',
   'settings.server.asEditor': '作为编辑者',
   'settings.server.asOwner': '作为所有者',
   'settings.server.createInvite': '生成邀请链接',
