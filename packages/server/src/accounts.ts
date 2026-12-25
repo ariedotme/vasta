@@ -318,6 +318,15 @@ export class AccountService {
     return !!spaceId && this.store.memberRole(spaceId, userId) !== undefined
   }
 
+  /**
+   * Owners and editors: members who change the space itself, such as which Telegram chats and topics
+   * capture into it. A member with a lesser role (a contributor) only reads and comments there.
+   */
+  canChange(userId: Id, spaceId: Id | undefined): boolean {
+    const role = spaceId ? this.store.memberRole(spaceId, userId) : undefined
+    return role === 'owner' || role === 'editor'
+  }
+
   /** Owners manage who is in a space; editors change everything else. */
   isOwner(userId: Id, spaceId: Id): boolean {
     return this.store.memberRole(spaceId, userId) === 'owner'
