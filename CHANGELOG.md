@@ -6,6 +6,8 @@ GitHub release page.
 
 ## Unreleased
 
+## 0.17.0 (2026-12-25)
+
 ### Added
 
 - **Calendar layout for type views and queries.** Next to List, Grid, Wall, Gallery, Table and
