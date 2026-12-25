@@ -135,6 +135,18 @@ describe('templates', () => {
     expect(await capture({ Author: 'Freire', Body: 'No' })).toEqual(['By Freire'])
   })
 
+  it('answers where a captured object’s template puts the cursor', async () => {
+    const { user, store } = setup()
+    const page = builtinTypeId('s', 'page')
+    const create = (data: unknown) => user.request('/api/objects', json(data))
+    const cursorBlock = { type: 'paragraph', content: [{ type: 'text', text: 'Dear ' }, { type: 'templatePlaceholder', attrs: { value: 'cursor' } }] }
+    await create({ typeId: page, title: 'Letter', content: { body: { type: 'doc', content: [cursorBlock] } }, template: { kind: 'template', name: 'Letter', default: true } })
+    const answer = (await (await user.request('/api/spaces/s/captures', json({ text: 'Freedom', channel: 'desktop', typeId: page }))).json()) as { objects: { id: string }[]; cursor?: { blockId: string; offset: number } }
+    const made = store.getObject(answer.objects[0]!.id)!
+    expect(answer.cursor?.offset).toBe(5)
+    expect(answer.cursor?.blockId).toBe(made.content.body!.content[0]!.attrs!.id)
+  })
+
   it('lets agents list templates and make objects from them', async () => {
     const { user, agent } = setup()
     const task = builtinTypeId('s', 'task')

@@ -6,7 +6,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { tileTextField, type DashboardTile, type Id, type ObjectSummary, type ObjectType } from '@vasta/core'
 import type { Y } from '@vasta/editor-schema/yjs'
-import { blockBackgroundClasses, iconTextClasses } from '../../lib/colors.ts'
+import { blockBackgroundClasses } from '../../lib/colors.ts'
 import { displayTitle } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
 import { imageOf } from '../../lib/media.ts'
@@ -24,6 +24,7 @@ import BoardEmbed from '../whiteboard/BoardEmbed.vue'
 import TileAgenda from './TileAgenda.vue'
 import TileDaily from './TileDaily.vue'
 import TileInbox from './TileInbox.vue'
+import { objectIconClass } from '../../lib/tags.ts'
 
 const props = defineProps<{
   tile: DashboardTile
@@ -97,7 +98,7 @@ const today = dayKey()
       <!-- Title of panels and of objects shown whole -->
       <div v-if="header" class="flex shrink-0 items-center gap-1.5 px-3 pb-1.5 pt-2.5 text-sm font-semibold text-ink-soft">
         <AppIcon v-if="header.icon" :fallback="header.icon" :size="15" />
-        <AppIcon v-else :icon="summary?.icon ?? type?.icon" fallback="ph:file-text" :size="15" :class="type?.color ? iconTextClasses[type.color] : ''" />
+        <AppIcon v-else :icon="summary?.icon ?? type?.icon" fallback="ph:file-text" :size="15" :class="objectIconClass(summary, type, '')" />
         <ObjectLink v-if="tile.kind === 'object'" :id="tile.objectId" class="truncate text-ink hover:underline">{{ header.title }}</ObjectLink>
         <span v-else class="truncate">{{ header.title }}</span>
       </div>
@@ -116,7 +117,7 @@ const today = dayKey()
         <template v-else-if="tile.kind === 'object'">
           <div v-if="!summary" class="grid h-full min-h-16 place-items-center rounded-xl border border-dashed border-line-strong text-sm text-ink-faint">{{ t('dashboard.missingObject') }}</div>
           <ObjectLink v-else-if="objectView === 'compact'" :id="tile.objectId" class="flex h-full min-h-10 items-center gap-2 overflow-hidden rounded-xl border border-line bg-surface px-3 shadow-sm hover:border-line-strong">
-            <AppIcon :icon="summary.icon ?? type?.icon" fallback="ph:file-text" :class="type?.color ? iconTextClasses[type.color] : 'text-ink-soft'" />
+            <AppIcon :icon="summary.icon ?? type?.icon" fallback="ph:file-text" :class="objectIconClass(summary, type)" />
             <span class="truncate font-medium">{{ displayTitle(summary, type) }}</span>
           </ObjectLink>
           <button v-else-if="objectView === 'properties'" class="block h-full w-full text-left" @click="openObject(tile.objectId)">

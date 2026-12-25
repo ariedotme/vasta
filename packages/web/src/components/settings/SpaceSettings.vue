@@ -255,8 +255,9 @@ async function remove(member: Member) {
         >
           <option value="owner">{{ t('settings.space.role.owner') }}</option>
           <option value="editor">{{ t('settings.space.role.editor') }}</option>
+          <option value="contributor">{{ t('settings.space.role.contributor') }}</option>
         </select>
-        <span v-else class="text-xs text-ink-soft">{{ member.role === 'owner' ? t('settings.space.role.owner') : t('settings.space.role.editor') }}</span>
+        <span v-else class="text-xs text-ink-soft">{{ t(`settings.space.role.${member.role}`) }}</span>
         <button
           v-if="isOwner || member.userId === me"
           class="rounded-md p-1.5 text-ink-faint hover:bg-hover hover:text-ink disabled:opacity-30"
@@ -272,6 +273,7 @@ async function remove(member: Member) {
       <input v-model="newUsername" class="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-line-strong" :placeholder="t('settings.space.usernameToAdd')" autocapitalize="off" autocomplete="off" spellcheck="false" />
       <select v-model="newRole" class="rounded-lg border border-line bg-surface px-2 py-1.5 text-sm outline-none">
         <option value="editor">{{ t('settings.space.role.editor') }}</option>
+        <option value="contributor">{{ t('settings.space.role.contributor') }}</option>
         <option value="owner">{{ t('settings.space.role.owner') }}</option>
       </select>
       <button type="submit" :class="secondary" :disabled="!newUsername.trim()">{{ t('common.add') }}</button>

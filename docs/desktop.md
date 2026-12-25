@@ -79,7 +79,9 @@ connect page. The app runs the same server as the Docker image, for its own user
   computer and keeps its data; "Start on this computer" goes back to it.
 - **In the web app** (`window.__VASTA_DESKTOP__.local`, `isLocalServer()` in `lib/platform.ts`):
   no Log out and no Change password (nobody knows the password), and Settings › Server says there
-  are no other accounts here, in place of Server accounts.
+  are no other accounts here, in place of Server accounts. The local server ignores the `OIDC_*`
+  settings, and the desktop app never shows Continue with … or Settings › Single Sign-On, whichever
+  server it is connected to ([accounts.md](accounts.md#sign-in-with-an-identity-provider-openid-connect)).
 
 What people give up, which the connect page says next to the button: the notes are only on this
 computer (no phone, no other devices); captures from Telegram and the phone need a server; backups

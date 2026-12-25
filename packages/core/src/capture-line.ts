@@ -10,7 +10,7 @@ import type { DateValue, Doc, Id, IsoDateTime, ObjectRecord, ObjectType, Person,
 import { findOrCreateDailyNote, newObject } from './operations.ts'
 import { currentSprint } from './sprints.ts'
 import type { Store } from './store.ts'
-import { applyTemplate, defaultTemplate, findTemplate, templateAsks, type TemplateAsk } from './templates.ts'
+import { applyTemplate, defaultTemplate, findTemplate, templateAsks, type TemplateAsk, type TemplateCursor } from './templates.ts'
 import { textToBlocks } from './text-doc.ts'
 import { addDays, dayIn, instantOf, isValidDay } from './time.ts'
 
@@ -468,6 +468,8 @@ export interface LineObject {
   parsed?: ParsedLine
   /** The template it was made from. */
   template?: ObjectRecord
+  /** Where the template's {{cursor}} goes, for the page that opens the object there. */
+  cursor?: TemplateCursor
 }
 
 /**
@@ -509,7 +511,7 @@ export function objectFromLine(store: Store, input: LineObjectInput): LineObject
   const extra = template ? { tagIds: [...template.tagIds], ...(template.icon ? { icon: template.icon } : {}) } : {}
   const props = { ...status, ...made?.props, ...line.props, ...input.props }
   const object = newObject(type, { ...extra, title: made?.title ?? typedTitle, props, content }, newId(), input.at)
-  return { object, related: line.related, ...(line.type ? { type: line.type } : {}), ...(parsed ? { parsed } : {}), ...(template ? { template } : {}) }
+  return { object, related: line.related, ...(line.type ? { type: line.type } : {}), ...(parsed ? { parsed } : {}), ...(template ? { template } : {}), ...(made?.cursor ? { cursor: made.cursor } : {}) }
 }
 
 /** What a capture made, in words, for a reply or a notice: "Task “Buy coffee”, due Fri 24 Oct, priority High". */

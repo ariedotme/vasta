@@ -6,6 +6,7 @@ import { contentOfText } from './board.ts'
 import { ACTIVITY_MERGE_MS, DEFAULT_ACTIVITY_RETENTION_DAYS, activityChanges, type ActivityEntry } from './activity.ts'
 import { blockIds, nodeAt, setBlockId } from './blocks.ts'
 import { WriteRefused, commentAuthorshipProblem } from './comments.ts'
+import { contributorWriteProblem } from './contributors.ts'
 import { CAPACITIES_TASK_STATUS, SOURCE_PROPERTY_ID, builtinTypeId } from './builtin-types.ts'
 import { docToPlainText, objectLinks, withoutQuoteHighlight } from './doc.ts'
 import type {
@@ -21,7 +22,9 @@ import type {
   ObjectRecord,
   ObjectSummary,
   ObjectType,
+  Referrer,
   Space,
+  SpaceRole,
 } from './model.ts'
 import { ADDED_COLUMNS, ADDED_INDEXES_SQL, SCHEMA_SQL, SCHEMA_VERSION } from './schema.ts'
 import { addDays } from './time.ts'
@@ -160,6 +163,8 @@ function rowToCalendarSource(row: Row): CalendarSource {
 const SUMMARY_COLUMNS = `o.id, o.space_id, o.type_id, o.title, o.description, o.icon, o.cover_url, o.color, o.parent_id, o.aliases, o.tag_ids,
   o.collection_ids, o.props, o.date_start, o.date_end, o.date_res, o.date_rrule, o.date_tz, o.date_exceptions, o.query, o.media, o.template, o.created_at, o.updated_at, o.deleted_at, o.created_by, o.updated_by, o.created_via, o.updated_via,
   substr(f.body, 1, 280) AS preview`
+/** SUMMARY_COLUMNS without the preview, for what reads fields only (formulas): no full-text table to join. */
+const FIELD_COLUMNS = SUMMARY_COLUMNS.replace('substr(f.body, 1, 280) AS preview', "'' AS preview")
 const SUMMARY_FROM = 'objects o LEFT JOIN search_rows r ON r.object_id = o.id LEFT JOIN objects_fts f ON f.rowid = r.id'
 
 /** A synced row as pull returns it: the record, the clock of its fields and its last revision. */
@@ -222,6 +227,36 @@ const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`)
 function ftsQuery(text: string): string | undefined {
   const words = text.normalize('NFC').match(/[\p{L}\p{N}]+/gu)
   return words?.length ? words.map((w) => `"${w}"*`).join(' ') : undefined
+}
+
+/**
+ * Words that say nothing about a topic, in English, Portuguese and Spanish, without accents. Only
+ * searches for some of the words leave them out: there, any of them would match nearly every note.
+ */
+const COMMON_WORDS = new Set(
+  `a about after all also am an and any are as at be been before but by can could did do does for from had has have he her his how i if in
+  into is it its me more most my no not of on or other our out over she should so some than that the their them then there these they this
+  those to up us use using was we were what when where which who why will with would you your
+  ao aos ate cada com como da das de del dela dele do dos e ela elas ele eles em entre era essa esse esta estao estar este eu foi ha isso
+  isto ja la lhe mais mas meu meus mesmo minha minhas muito na nao nas nem no nos nossa nosso num numa o os ou para pela pelas pelo pelos
+  por pra pro quais qual quando que quem se sem ser seu seus so sobre sua suas tambem te tem ter um uma umas uns voce
+  al con cual cuando donde el ellas ellos en es estan hay las le les lo los mi mis muy nuestra nuestro para pero porque si su sus
+  tambien tu tus un una unas unos y yo`.split(/\s+/)
+)
+
+/**
+ * An FTS5 query that any of the words satisfies, without the common ones. Words of up to three
+ * letters match whole ("ai" is not "air"); those of scripts written without spaces are never short.
+ */
+function ftsAnyQuery(text: string): string | undefined {
+  const words = text.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const terms = words.flatMap((word) => {
+    const plain = word.normalize('NFD').replace(/\p{M}/gu, '')
+    if (COMMON_WORDS.has(plain)) return []
+    if (!/^[\p{Script=Latin}\p{N}]+$/u.test(plain)) return [`"${word}"*`]
+    return plain.length < 2 ? [] : [plain.length > 3 ? `"${word}"*` : `"${word}"`]
+  })
+  return terms.length ? [...new Set(terms)].join(' OR ') : undefined
 }
 
 /** A value SQLite takes as a parameter; blobs come back as Uint8Array, integers as numbers. */
@@ -515,6 +550,7 @@ export class Store {
 
   /** Insert or update a space. Whether it is in the trash is set by setSpaceDeleted only. `clock`: see putObject. */
   putSpace(space: Space, clock?: FieldClock) {
+    this.refuseContributor(space.id, 'change the space or its sidebar')
     this.transaction(() => {
       const before = this.syncRow('spaces', space.id)
       const { deletedAt: _deletedAt, ...rest } = space as SyncRecords['spaces']
@@ -533,6 +569,7 @@ export class Store {
 
   /** `clock`: see putObject. */
   putType(type: ObjectType, clock?: FieldClock) {
+    this.refuseContributor(type.spaceId, 'change types or their views')
     this.transaction(() => {
       const stamp = this.syncStamp('types', type.spaceId, this.syncRow('types', type.id), type, clock)
       this.db
@@ -577,9 +614,10 @@ export class Store {
   putObject(object: ObjectRecord, clock?: FieldClock, text?: Y.Doc): ObjectRecord {
     return this.transaction(() => {
       const before = this.syncRow('objects', object.id)
-      const { content, ydoc } = this.textAfter(object.id, object.content, before?.record.content, text)
+      const { content, ydoc, changed: textChanged } = this.textAfter(object.id, object.content, before?.record.content, text)
       object = this.withAuthors({ ...object, content }, before?.record, !!ydoc)
       this.checkAuthorship(before?.record, object)
+      this.checkContributor(before?.record, object, textChanged)
       const stamp = this.syncStamp('objects', object.spaceId, before, object, clock)
       this.writeObjectRow(object, stamp)
       this.recordActivity(before?.record, object, JSON.parse(stamp.clock) as FieldClock)
@@ -634,6 +672,31 @@ export class Store {
     const actor = this.actor?.()
     if (!this.recordsActivity || !actor) return
     const problem = commentAuthorshipProblem(before, after, actor)
+    if (problem) throw new WriteRefused(problem)
+  }
+
+  /** The actor's role in a space, where the store knows its members (the server's); undefined elsewhere. */
+  protected actorRole(_spaceId: Id): SpaceRole | undefined {
+    return undefined
+  }
+
+  /** Refuse a write outside objects (types, the space, calendars, files) when the actor is a contributor there. */
+  refuseContributor(spaceId: Id, what: string) {
+    if (this.actorRole(spaceId) === 'contributor') throw new WriteRefused(`contributors cannot ${what}`)
+  }
+
+  /**
+   * A contributor's write (contributors.ts) is refused whole unless it changes only comments and
+   * the properties the type opens to them. `textChanged`: the write changes the rich text. An
+   * object moving between spaces is checked against both: an owner of the one it leaves who is a
+   * contributor in the one it enters could otherwise create objects there.
+   */
+  private checkContributor(before: ObjectRecord | undefined, after: ObjectRecord, textChanged: boolean) {
+    const actor = this.actor?.()
+    if (!actor) return
+    if (before && before.spaceId !== after.spaceId && this.actorRole(after.spaceId) === 'contributor') throw new WriteRefused('contributors cannot move objects into this space')
+    if (this.actorRole(before?.spaceId ?? after.spaceId) !== 'contributor') return
+    const problem = contributorWriteProblem(before, after, this.getType(before?.typeId ?? after.typeId), actor, textChanged)
     if (problem) throw new WriteRefused(problem)
   }
 
@@ -760,17 +823,20 @@ export class Store {
     this.db.prepare("DELETE FROM sync_tombstones WHERE kind = 'objects' AND id = ?").run(object.id)
   }
 
-  /** The rich text after a write, and the object's Y.Doc when the text changed (to save). */
+  /**
+   * The rich text after a write, and the object's Y.Doc when it is to be saved. `changed`: the
+   * writer changed the text (a Yjs update, or fields whose JSON differs), not only stored it.
+   */
   private textAfter(id: Id, content: ObjectRecord['content'], before: ObjectRecord['content'] | undefined, text?: Y.Doc) {
-    if (text) return { content: contentOfText(text), ydoc: text }
+    if (text) return { content: contentOfText(text), ydoc: text, changed: true }
     const next = normalizeContent(content)
     const fields = [...new Set([...Object.keys(next), ...Object.keys(before ?? {})])]
     const changed = fields.filter((field) => canonicalJson(next[field] ?? null) !== canonicalJson(before?.[field] ?? null))
     const hasText = !!this.db.prepare('SELECT 1 FROM object_docs WHERE object_id = ?').get(id)
-    if (hasText && !changed.length) return { content: next }
+    if (hasText && !changed.length) return { content: next, changed: false }
     const ydoc = (hasText && this.loadText(id)) || new Y.Doc()
     writeContent(ydoc, next as Record<string, JsonDoc>, undefined, hasText ? changed : undefined)
-    return { content: contentOfText(ydoc), ydoc }
+    return { content: contentOfText(ydoc), ydoc, changed: changed.length > 0 }
   }
 
   /** The Yjs document holding an object's rich text. */
@@ -1043,6 +1109,23 @@ export class Store {
     return rows.map((row) => ({ object: rowToSummary(row), kind: row.link_kind as Backlink['kind'], via: row.link_via as string }))
   }
 
+  /**
+   * Live objects whose relation properties `relations` point to these ids, read from the links
+   * index: the other side of relations, for formulas (`{Tasks}` on a project). Without previews.
+   */
+  referrers(ids: Id[], relations: Id[]): Referrer[] {
+    if (!ids.length || !relations.length) return []
+    const rows = this.db
+      .prepare(
+        `SELECT ${FIELD_COLUMNS}, l.to_id AS link_to, l.via AS link_via
+           FROM links l JOIN objects o ON o.id = l.from_id
+          WHERE l.to_id IN (SELECT value FROM json_each(?)) AND l.kind = 'relation' AND l.via IN (SELECT value FROM json_each(?))
+            AND o.deleted_at IS NULL AND o.template IS NULL`
+      )
+      .all(JSON.stringify(ids), JSON.stringify(relations)) as Row[]
+    return rows.map((row) => ({ toId: row.link_to as Id, via: row.link_via as Id, object: rowToSummary(row) }))
+  }
+
   /** Title matches first (prefix, then substring), then full-text matches in the body. */
   search(spaceId: Id, text: string, limit = 30): ObjectSummary[] {
     const trimmed = text.trim()
@@ -1081,6 +1164,25 @@ export class Store {
       }
     }
     return results
+  }
+
+  /**
+   * Objects with any of the words, best first: rare words count more than frequent ones, and those
+   * in a title more than those in the text (`score`, higher is better). Looser than `search`, for
+   * when too few have them all.
+   */
+  searchAny(spaceId: Id, text: string, limit = 30): { object: ObjectSummary; score: number }[] {
+    const fts = ftsAnyQuery(text)
+    if (!fts) return []
+    return (
+      this.db
+        .prepare(
+          `SELECT ${SUMMARY_COLUMNS}, -bm25(objects_fts, 0, 5, 1) AS score FROM objects_fts f JOIN objects o ON o.id = f.object_id
+            WHERE objects_fts MATCH ? AND o.space_id = ? AND o.deleted_at IS NULL AND o.template IS NULL
+            ORDER BY score DESC LIMIT ?`
+        )
+        .all(fts, spaceId, limit) as Row[]
+    ).map((row) => ({ object: rowToSummary(row), score: row.score as number }))
   }
 
   /** A space's live templates and snippets (templates.ts), the only way they are listed. */
@@ -1235,6 +1337,7 @@ export class Store {
   purgeObject(id: Id) {
     this.transaction(() => {
       const spaceId = this.objectSpaceId(id)
+      if (spaceId) this.refuseContributor(spaceId, 'delete objects for good')
       if (spaceId) this.tombstone('objects', id, spaceId)
       this.db.prepare('DELETE FROM links WHERE from_id = ?').run(id)
       this.dropSearchRow(id)
@@ -1249,6 +1352,8 @@ export class Store {
   /** Delete a type for good, with every object of it. */
   purgeType(id: Id) {
     this.transaction(() => {
+      const spaceId = this.getType(id)?.spaceId
+      if (spaceId) this.refuseContributor(spaceId, 'change types or their views')
       for (const row of this.db.prepare('SELECT id FROM objects WHERE type_id = ?').all(id) as Row[]) this.purgeObject(row.id as string)
       const type = this.getType(id)
       if (type) this.tombstone('types', id, type.spaceId)
@@ -1261,6 +1366,7 @@ export class Store {
    * trash of one space (`spaceId`, no cutoff). Returns how many of each went.
    */
   purgeTrash(options: { cutoff?: string; spaceId?: Id }): { types: number; objects: number } {
+    if (options.spaceId) this.refuseContributor(options.spaceId, 'empty the trash')
     const where = [options.cutoff ? 'deleted_at <= ?' : 'deleted_at IS NOT NULL', ...(options.spaceId ? ['space_id = ?'] : [])].join(' AND ')
     const params = [...(options.cutoff ? [options.cutoff] : []), ...(options.spaceId ? [options.spaceId] : [])]
     return this.transaction(() => {
@@ -1297,6 +1403,7 @@ export class Store {
    * keeps it (it never syncs). `clock`: see putObject.
    */
   putCalendarSource(source: CalendarSource, password?: string | null, clock?: FieldClock) {
+    this.refuseContributor(source.spaceId, 'change calendar subscriptions')
     this.transaction(() => {
       const stamp = this.syncStamp('calendar_sources', source.spaceId, this.syncRow('calendar_sources', source.id), source, clock)
       this.db
@@ -1315,6 +1422,7 @@ export class Store {
     this.transaction(() => {
       const source = this.getCalendarSource(id)
       if (!source) return
+      this.refuseContributor(source.spaceId, 'change calendar subscriptions')
       this.tombstone('calendar_sources', id, source.spaceId)
       this.db.prepare('DELETE FROM calendar_sources WHERE id = ?').run(id)
     })

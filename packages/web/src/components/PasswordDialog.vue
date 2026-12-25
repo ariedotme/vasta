@@ -3,6 +3,7 @@
 import { computed, ref } from 'vue'
 import { authApi } from '../lib/api.ts'
 import { t } from '../lib/i18n.ts'
+import { loadSso } from '../lib/sso.ts'
 import { ui } from '../lib/state.ts'
 import ModalDialog from './ModalDialog.vue'
 
@@ -11,6 +12,8 @@ const next = ref('')
 const repeat = ref('')
 const error = ref('')
 const done = ref(false)
+// The change also disconnected single sign-on (the server does that with every password change).
+const disconnected = ref(false)
 const busy = ref(false)
 
 const mismatch = computed(() => !!repeat.value && next.value !== repeat.value)
@@ -21,8 +24,10 @@ async function submit() {
   busy.value = true
   error.value = ''
   try {
-    await authApi.changePassword(current.value, next.value)
+    disconnected.value = !!(await authApi.changePassword(current.value, next.value))?.oidcDisconnected
     done.value = true
+    // Settings › Single Sign-On shows the same state.
+    if (disconnected.value) void loadSso()
   } catch (failure) {
     error.value = (failure as Error).message
   } finally {
@@ -35,7 +40,10 @@ const field = 'mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 te
 
 <template>
   <ModalDialog :title="t('password.title')" width="26rem" @close="ui.passwordOpen = false">
-    <p v-if="done" class="text-sm">{{ t('password.done') }}</p>
+    <template v-if="done">
+      <p class="text-sm">{{ t('password.done') }}</p>
+      <p v-if="disconnected" class="mt-2 text-sm">{{ t('password.ssoDisconnected') }}</p>
+    </template>
     <form v-else id="password-form" class="space-y-3" @submit.prevent="submit">
       <input type="text" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" />
       <label class="block text-sm font-medium">{{ t('password.current') }}<input v-model="current" type="password" autocomplete="current-password" :class="field" /></label>

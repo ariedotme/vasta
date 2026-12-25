@@ -4,7 +4,7 @@ import { newId } from '@vasta/core'
 // Changes are made on a draft and saved together.
 import { computed, reactive, ref } from 'vue'
 import type { ColorName, FormulaPropertyDef, Icon, ObjectType, PropertyDef, SelectOption } from '@vasta/core'
-import { FORMULA_BUILTIN_FIELDS, FORMULA_FUNCTIONS, checkFormula, formulaFromNames, formulaKind, formulaToNames, formulaUses } from '@vasta/core'
+import { FORMULA_BUILTIN_FIELDS, FORMULA_FUNCTIONS, checkFormula, formulaFromNames, formulaKind, formulaToNames, formulasUsing, reverseFields, statusProperty } from '@vasta/core'
 import { api } from '../lib/api.ts'
 import { clone } from '../lib/clone.ts'
 import { chip, colorNames, iconTextClasses, swatchClasses } from '../lib/colors.ts'
@@ -71,7 +71,9 @@ function move(index: number, delta: number) {
 
 async function remove(def: PropertyDef) {
   if (def.kind === 'rich-text' && richTextCount.value <= 1) return
-  const users = draft.value.properties.filter((p) => p.kind === 'formula' && p.id !== def.id && formulaUses(p.expression, def.id)).map((p) => `“${p.name}”`)
+  // Formulas of this type, and of other types that read it through a relation or its other side
+  // (`{Tasks}` on a project reads the Task's Project relation), named with their type.
+  const users = formulasUsing(def, draft.value, allTypes.value).map(({ type, formula }) => (type.id === draft.value.id ? `“${formula.name}”` : `“${type.name} › ${formula.name}”`))
   const ok = await confirmDialog({
     title: t('typeSettings.deletePropTitle', { name: def.name }),
     message: users.length
@@ -151,10 +153,14 @@ const formulaGives = (def: FormulaPropertyDef) => {
   return kind ? t(`typeSettings.formulaKind.${kind}`) : undefined
 }
 
-/** Fields a formula can insert: the other properties, then the built-in fields. */
+/**
+ * Fields a formula can insert: the other properties, the other side of relations pointing here
+ * (`{Tasks}`), then the built-in fields (Done only with a status).
+ */
 const formulaFields = (def: FormulaPropertyDef) => [
   ...draft.value.properties.filter((p) => p.id !== def.id && p.kind !== 'rich-text').map((p) => p.name),
-  ...Object.values(FORMULA_BUILTIN_FIELDS),
+  ...reverseFields(draft.value, allTypes.value).map((r) => r.name),
+  ...Object.entries(FORMULA_BUILTIN_FIELDS).filter(([id]) => id !== 'done' || statusProperty(draft.value)).map(([, label]) => label),
 ]
 
 // Only one property's settings are open at a time, so one textarea (a function ref: it sits in a v-for).

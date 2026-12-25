@@ -8,7 +8,6 @@ import { blockAsDoc, findBlock, type ObjectRecord } from '@vasta/core'
 import { computed, inject, onBeforeUnmount, provide, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import { api } from '../lib/api.ts'
-import { iconTextClasses } from '../lib/colors.ts'
 import { onChange } from '../lib/events.ts'
 import { displayTitle } from '../lib/format.ts'
 import { t } from '../lib/i18n.ts'
@@ -16,6 +15,7 @@ import { BLOCK_EMBED_DEPTH } from '../lib/page.ts'
 import { summaryOf, typesById } from '../lib/state.ts'
 import { createExtensions } from './extensions.ts'
 import { openObject } from '../lib/open.ts'
+import { objectIconClass } from '../lib/tags.ts'
 
 const props = defineProps<{ objectId: string; blockId: string }>()
 const depth = inject(BLOCK_EMBED_DEPTH, 0)
@@ -66,7 +66,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="rounded-lg border border-line bg-surface" data-testid="block-embed">
     <div class="flex items-center gap-1.5 border-b border-line px-2.5 py-1 text-xs text-ink-faint">
-      <AppIcon :icon="summary?.icon ?? type?.icon" fallback="ph:file-text" :size="13" :class="type?.color ? iconTextClasses[type.color] : ''" />
+      <AppIcon :icon="summary?.icon ?? type?.icon" fallback="ph:file-text" :size="13" :class="objectIconClass(summary, type, '')" />
       <span class="min-w-0 truncate">{{ displayTitle(summary, type) }}</span>
       <button class="ml-auto flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 hover:bg-hover hover:text-ink" :title="t('editor.embed.openBlock')" @click="open">
         {{ t('common.open') }} <AppIcon fallback="ph:arrow-up-right" :size="12" />

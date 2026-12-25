@@ -7,6 +7,8 @@ export const SECTIONS = [
   ...(isDesktop ? [{ id: 'desktop', get label() { return t('settings.section.desktop') }, icon: 'ph:desktop' }] : []),
   { id: 'appearance', get label() { return t('settings.section.appearance') }, icon: 'ph:palette' },
   { id: 'account', get label() { return t('settings.section.account') }, icon: 'ph:user-circle' },
+  // Only when the server has an identity provider (SettingsView leaves it out otherwise).
+  { id: 'oidc', get label() { return t('settings.section.sso') }, icon: 'ph:shield-check' },
   { id: 'space', get label() { return t('settings.section.space') }, icon: 'ph:planet' },
   { id: 'home', get label() { return t('settings.section.home') }, icon: 'ph:house' },
   { id: 'object-types', get label() { return t('settings.section.objectTypes') }, icon: 'ph:shapes' },

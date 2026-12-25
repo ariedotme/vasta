@@ -43,6 +43,8 @@ export async function loadWorkspace(spaceId?: Id) {
       return
     }
     const bundle = await api.space(id)
+    // The other side of relations is per space: another space's lists would only be fetched again.
+    if (workspace.space && workspace.space.id !== id) forgetReferrers()
     workspace.spaces = spaces
     workspace.space = bundle.space
     workspace.types = bundle.types
@@ -60,6 +62,7 @@ export function resetWorkspace() {
   Object.assign(workspace, { space: null, spaces: [], types: [], counts: {}, trash: 0, ready: false, error: '' })
   summaries.clear()
   pending.clear()
+  forgetReferrers()
 }
 
 export async function refreshCounts() {
@@ -157,6 +160,66 @@ export const cachedSummary = (id: Id): ObjectSummary | undefined => summaries.ge
 export function summaryOf(id: Id): ObjectSummary | undefined {
   requestSummaries([id])
   return summaries.get(id)
+}
+
+// The other side of relations, for formulas that read it (`{Tasks}` on a project): per object and
+// relation property, the objects pointing there. Asked for in batches like summaries; anything
+// changing may change them, so a change refreshes the cached ones (refreshReferrers).
+const referrerLists = reactive(new Map<string, ObjectSummary[]>())
+const pendingReferrers = new Set<string>()
+let referrersTimer: ReturnType<typeof setTimeout> | undefined
+const referrerKey = (id: Id, relation: Id) => `${id} ${relation}`
+// Bumped when the lists are forgotten, so an answer still on its way for the old ones is dropped.
+let referrersGeneration = 0
+
+/** Forget the cached lists and those waiting to be asked for (another space, or logged out). */
+function forgetReferrers() {
+  referrersGeneration++
+  clearTimeout(referrersTimer)
+  referrersTimer = undefined
+  pendingReferrers.clear()
+  referrerLists.clear()
+}
+
+function requestReferrers(keys: Iterable<string>) {
+  for (const key of keys) pendingReferrers.add(key)
+  if (!pendingReferrers.size || referrersTimer) return
+  referrersTimer = setTimeout(async () => {
+    referrersTimer = undefined
+    const generation = referrersGeneration
+    const batch = [...pendingReferrers]
+    pendingReferrers.clear()
+    const ids = new Set<Id>()
+    const relations = new Set<Id>()
+    for (const key of batch) {
+      const [id, relation] = key.split(' ') as [Id, Id]
+      ids.add(id)
+      relations.add(relation)
+    }
+    try {
+      const found = new Map<string, ObjectSummary[]>(batch.map((key) => [key, []]))
+      for (let i = 0, all = [...ids]; i < all.length; i += 200) {
+        const answer = await api.referrers(all.slice(i, i + 200), [...relations])
+        if (generation !== referrersGeneration) return
+        for (const r of answer) found.get(referrerKey(r.toId, r.via))?.push(r.object)
+      }
+      for (const [key, list] of found) referrerLists.set(key, list)
+      primeSummaries([...found.values()].flat())
+    } catch {}
+  }, 10)
+}
+
+/** The objects whose relation `relation` points to `id`; empty until loaded, then kept in step. */
+export function referrersOf(id: Id, relation: Id): ObjectSummary[] {
+  const key = referrerKey(id, relation)
+  const list = referrerLists.get(key)
+  if (!list) requestReferrers([key])
+  return list ?? []
+}
+
+/** Ask again for every cached list (an object changed: it may point somewhere new, or be done now). */
+export function refreshReferrers() {
+  requestReferrers(referrerLists.keys())
 }
 
 export function useSummaries(ids: Ref<Id[]>) {

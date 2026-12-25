@@ -64,6 +64,7 @@ import { ChangeFeed, type DesktopListeners } from './events.ts'
 import { listInbox, setCaptureDone } from './inbox.ts'
 import { handleMcp } from './mcp.ts'
 import { NotificationService } from './notifications.ts'
+import { OidcError, OidcService, cleanNext } from './oidc.ts'
 import { openApi } from './openapi.ts'
 import { MAX_PULL_LIMIT, MAX_PUSH_CHANGES, MAX_TEXT_OBJECTS, pull, push, textUpdates, type SyncChange } from './sync.ts'
 import { buildExport, zipExport } from './export.ts'
@@ -109,6 +110,8 @@ export interface AppOptions {
    * user in, making the first account if there is none (docs/desktop.md).
    */
   localKey?: string
+  /** Sign-in through an identity provider (OIDC_*); without it the routes under /api/auth/oidc answer 404, except its status. */
+  oidc?: OidcService
 }
 
 type Env = { Variables: { auth: Auth } }
@@ -153,13 +156,16 @@ async function readUpload(c: Context) {
   }
 }
 
+/** A role named in a request body. */
+const roleOf = (value: unknown): SpaceRole | undefined => (value === 'owner' || value === 'editor' || value === 'contributor' ? value : undefined)
+
 /** Version of the tools the MCP endpoint offers (docs/agents.md). */
 const MCP_VERSION = '1.0.0'
 
 /** At most a little over a year per calendar request, so a bad range cannot expand forever. */
 const MAX_CALENDAR_DAYS = 400
 
-export function createApp({ store, media, now = () => new Date().toISOString(), feed = new ChangeFeed(), capture, accounts, captureToken, calendars, weblinks, webDir, telegram, replica = true, webUrl, reminders, desktop, localKey }: AppOptions) {
+export function createApp({ store, media, now = () => new Date().toISOString(), feed = new ChangeFeed(), capture, accounts, captureToken, calendars, weblinks, webDir, telegram, replica = true, webUrl, reminders, desktop, localKey, oidc }: AppOptions) {
   const app = new Hono<Env>()
   // A write the store refuses (another member's comment) is the caller's mistake, not the server's.
   app.onError((error, c) => {
@@ -275,7 +281,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   })
   authApi.post('/invites', appAuth, async (c) => {
     const body = await c.req.json<{ spaceId?: unknown; role?: unknown }>().catch(() => ({}) as { spaceId?: unknown; role?: unknown })
-    const role = body.role === 'owner' ? 'owner' : 'editor'
+    const role = roleOf(body.role) ?? 'editor'
     try {
       return c.json(users.createInvite(c.get('auth').user.id, { ...(typeof body.spaceId === 'string' && body.spaceId ? { spaceId: body.spaceId, role } : {}) }), 201)
     } catch (error) {
@@ -329,6 +335,124 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return c.redirect(target)
   })
 
+  // Sign in with an identity provider (docs/accounts.md): whether the server has one, for the login
+  // screen and Settings; with `linked` saying whether whoever asks has connected their account, and `identity` how.
+  authApi.get('/oidc/status', (c) => {
+    c.header('cache-control', 'no-store')
+    if (!oidc) return c.json({ enabled: false })
+    const auth = identify(c)
+    const identity = auth ? users.oidcIdentity(auth.user.id, oidc.issuer) : undefined
+    return c.json({ enabled: true, displayName: oidc.name, loginUrl: oidc.loginUrl, publicUrl: oidc.publicUrl, linked: !!identity, identity: identity ?? null })
+  })
+
+  if (oidc) {
+    /** Whether the request reached the public address the provider sends people back to (cookies belong to a site). */
+    const atPublicUrl = (c: Context) => {
+      const url = new URL(oidc.publicUrl)
+      const host = (c.req.header('x-forwarded-host') ?? c.req.header('host') ?? '').split(',')[0]!.trim().toLowerCase()
+      return host === url.host.toLowerCase() && (isHttps(c) ? 'https:' : 'http:') === url.protocol
+    }
+    // The round trip's cookie (sealed by the service) goes with the browser that started it. Its name and Secure flag come from
+    // the public address, not from the request's headers.
+    const dropOidcCookie = (c: Context) => deleteCookie(c, oidc.cookieName, { path: '/', secure: oidc.secure })
+    const bindBrowser = (c: Context, cookie: string) => setCookie(c, oidc.cookieName, cookie, { path: '/', httpOnly: true, sameSite: 'Lax', secure: oidc.secure, maxAge: 600 })
+    /** Connecting an account ends in Settings, with how it went in the address (the page shows it, then removes it). */
+    const connected = (c: Context, result: 'connected' | 'taken' | 'failed') => c.redirect(`/settings?oidc=${result}#oidc`)
+    const failed = (c: Context, why: string, connecting = false) => {
+      console.warn(`OpenID Connect ${connecting ? 'connecting an account' : 'sign-in'} failed: ${why}`)
+      return connecting ? connected(c, 'failed') : c.redirect('/?signin=failed')
+    }
+    /** Only the browser session of a person, not a token: connecting is that person's own act. */
+    const sessionAuth = requireAuth((auth) => !!auth.sessionId, 'log in first')
+
+    authApi.get('/oidc/login', async (c) => {
+      c.header('cache-control', 'no-store')
+      const next = cleanNext(c.req.query('next'))
+      if (!atPublicUrl(c) && c.req.query('at') !== '1') return c.redirect(`${oidc.loginUrl}?next=${encodeURIComponent(next)}&at=1`)
+      let started
+      try {
+        started = await oidc.start(next)
+      } catch (error) {
+        return failed(c, error instanceof Error ? error.message : 'could not start')
+      }
+      bindBrowser(c, started.cookie)
+      return c.redirect(started.url)
+    })
+
+    // Settings › Single Sign-On: the signed-in person connects their own account, giving their password. The answer is the
+    // provider's address for the browser to go to; the callback below finishes it.
+    authApi.post('/oidc/link', sessionAuth, async (c) => {
+      c.header('cache-control', 'no-store')
+      const auth = c.get('auth')
+      // The session cookie and the provider's return must be on the same site.
+      // The page's own origin says where it is open (browsers send it with every POST); proxies do not always pass the host on.
+      const origin = c.req.header('origin')
+      if (origin ? origin !== new URL(oidc.publicUrl).origin : !atPublicUrl(c)) return c.json({ error: `open Vasta at ${oidc.publicUrl} to connect` }, 409)
+      // The password again: a browser left signed in, or a stolen session, must not be enough to add a way in.
+      const body = await c.req.json<{ password?: string }>().catch(() => ({}) as { password?: string })
+      try {
+        if (!(await users.verifyLogin(auth.user.username, String(body.password ?? '')))) return c.json({ error: 'the password is wrong' }, 403)
+      } catch (error) {
+        if (error instanceof AccountError) return c.json({ error: error.message }, 429)
+        throw error
+      }
+      if (users.oidcConnected(auth.user.id, oidc.issuer)) return c.json({ error: 'this account is already connected' }, 409)
+      let started
+      try {
+        started = await oidc.start('/settings', { userId: auth.user.id, sessionId: auth.sessionId! })
+      } catch (error) {
+        console.warn(`OpenID Connect connecting an account failed: ${error instanceof Error ? error.message : 'could not start'}`)
+        return c.json({ error: 'the identity provider could not be reached' }, 502)
+      }
+      bindBrowser(c, started.cookie)
+      return c.json({ url: started.url })
+    })
+
+    authApi.delete('/oidc/link', sessionAuth, (c) => {
+      users.unlinkOidc(c.get('auth').user.id)
+      return c.body(null, 204)
+    })
+
+    authApi.get('/oidc/callback', async (c) => {
+      c.header('cache-control', 'no-store')
+      // Whatever comes of it, this round trip is over.
+      const cookie = getCookie(c, oidc.cookieName)
+      dropOidcCookie(c)
+      const { state, code, iss, error } = c.req.query()
+      if (error) return failed(c, `the provider answered with an error (${error.slice(0, 40).replace(/[^\w .-]/g, '')})`, oidc.connecting(cookie, state))
+      if (!state || !code) return failed(c, 'the provider’s answer has no state or code', oidc.connecting(cookie, state))
+      let identity
+      try {
+        identity = await oidc.finish({ state, code, iss, cookie })
+      } catch (problem) {
+        return failed(c, problem instanceof Error ? problem.message : 'could not finish', problem instanceof OidcError && problem.connecting)
+      }
+      if (identity.link) {
+        // Connecting an account: only from the very session that started it, and it changes no session.
+        const auth = identify(c)
+        if (!auth?.sessionId || auth.sessionId !== identity.link.sessionId || auth.user.id !== identity.link.userId) return failed(c, 'the session that finished connecting is not the one that started it', true)
+        const result = users.linkOidc(auth.user.id, identity.issuer, identity.subject, identity.label)
+        if (result !== 'linked') console.warn(`OpenID Connect connecting an account refused: ${result === 'taken' ? 'that provider account is connected to another account' : 'the account is already connected'}`)
+        return connected(c, result === 'linked' ? 'connected' : result === 'taken' ? 'taken' : 'failed')
+      }
+      // Only a connection someone made says who this is: no account is found by name or made here.
+      const user = users.userForOidc(identity.issuer, identity.subject)
+      if (!user) {
+        console.warn('OpenID Connect sign-in refused: that provider account is not connected to an account')
+        return c.redirect('/?signin=not-linked')
+      }
+      // Signing in as someone else over a session ends that session: it must not stay valid, unreachable, behind the new one.
+      const previous = getCookie(c, SESSION_COOKIE)
+      if (previous) users.endSession(previous)
+      const { secret, expiresAt } = users.startSession(user.id, c.req.header('user-agent'))
+      setSessionCookie(c, secret, expiresAt)
+      return c.redirect(identity.next)
+    })
+  } else {
+    // Answered here, so a visitor who is not logged in sees "not found" rather than the login check of /api.
+    authApi.all('/oidc/*', (c) => c.json({ error: 'not found' }, 404))
+  }
+
   authApi.post('/logout', (c) => {
     const secret = getCookie(c, SESSION_COOKIE)
     if (secret) users.endSession(secret)
@@ -336,18 +460,19 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return c.body(null, 204)
   })
 
-  /** Change the password: other sessions are logged out, this one stays. */
+  /** Change the password: other sessions are logged out, this one stays, and single sign-on connections go (the answer says so). */
   authApi.put('/password', appAuth, async (c) => {
     const auth = c.get('auth')
     const body = await c.req.json<{ current?: string; password?: string }>().catch(() => ({}) as { current?: string; password?: string })
+    let disconnected
     try {
       if (!(await users.verifyLogin(auth.user.username, String(body.current ?? '')))) return c.json({ error: 'the current password is wrong' }, 400)
-      await users.setPassword(auth.user.id, String(body.password ?? ''), auth.sessionId)
+      disconnected = await users.setPassword(auth.user.id, String(body.password ?? ''), auth.sessionId)
     } catch (error) {
       if (error instanceof AccountError) return c.json({ error: error.message }, 400)
       throw error
     }
-    return c.body(null, 204)
+    return disconnected ? c.json({ oidcDisconnected: true }) : c.body(null, 204)
   })
 
   /** Run an account change, answering 400 with the reason when AccountService refuses it. */
@@ -608,6 +733,11 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   // user's, so only its first account (who set it up) changes them; everyone else sees the state.
   const channels = telegram?.channels ?? new ChannelSettings(store)
   const isFirstAccount = (userId: Id) => users.isServerAdmin(userId)
+  /** A linked space's name, for those who can see the space. */
+  const spaceName = (userId: Id, spaceId: Id | undefined) => {
+    const space = spaceId && users.canUse(userId, spaceId) ? store.getSpace(spaceId) : undefined
+    return space ? { spaceName: space.name } : {}
+  }
   const channelState = (userId: Id) => {
     const bot = telegram?.username()
     const manage = isFirstAccount(userId)
@@ -617,7 +747,11 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
         ...(bot ? { bot } : {}),
         linked: store.getUser(userId)?.telegramUserId !== undefined,
         linkedAccounts: store.listUsers().filter((u) => u.telegramUserId !== undefined).length,
-        allowedChats: channels.allowedChats(),
+        allowedChats: channels.allowedChats().map((chat) => ({
+          ...chat,
+          ...spaceName(userId, chat.spaceId),
+          ...(chat.topics ? { topics: chat.topics.map((topic) => ({ ...topic, ...spaceName(userId, topic.spaceId) })) } : {}),
+        })),
         manage,
         ...(manage ? { ignoredChats: channels.ignoredChats() } : {}),
       },
@@ -627,13 +761,25 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
 
   authApi.get('/channels', appAuth, (c) => c.json(channelState(c.get('auth').user.id)))
 
-  /** The chats the bot listens in ({ allowedChats: [{ id, title? }] }; empty: any chat a linked account writes in). */
+  /**
+   * The chats the bot listens in ({ allowedChats: [{ id, title?, spaceId?, topics?: [{ threadId, title?, spaceId }] }] };
+   * empty: any chat a linked account writes in). Links to spaces are made with /space in Telegram; here they are renamed or removed.
+   */
   authApi.put('/channels/telegram', appAuth, async (c) => {
     const userId = c.get('auth').user.id
     if (!isFirstAccount(userId)) return c.json({ error: 'only the account that set up this server changes its channels' }, 403)
     const body = await c.req.json<{ allowedChats?: TelegramChat[] }>().catch(() => ({}) as { allowedChats?: TelegramChat[] })
     if (!Array.isArray(body.allowedChats)) return c.json({ error: 'allowedChats is required' }, 400)
-    channels.setAllowedChats(body.allowedChats)
+    // Settings renames or removes links to spaces; only /space, sent by a member of the space, makes one.
+    const before = new Map(channels.allowedChats().map((chat) => [chat.id, chat]))
+    channels.setAllowedChats(
+      body.allowedChats.map((chat) => {
+        const old = before.get(Number(chat?.id))
+        const { spaceId, topics, ...rest } = chat ?? ({} as TelegramChat)
+        const kept = Array.isArray(topics) ? topics.filter((t) => old?.topics?.some((o) => o.threadId === Number(t?.threadId) && o.spaceId === t?.spaceId)) : []
+        return { ...rest, ...(spaceId && spaceId === old?.spaceId ? { spaceId } : {}), ...(kept.length ? { topics: kept } : {}) }
+      }),
+    )
     return c.json(channelState(userId))
   })
 
@@ -707,6 +853,18 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   api.put('/import/media/:key', uploadLimit, async (c) => {
     const key = c.req.param('key')
     if (!isMediaKey(key)) return c.json({ error: 'not a media key' }, 400)
+    // Files go straight into the media store, before any object refers to them: refuse a
+    // contributor first (contributors.ts). The space they are for (`?space=`, the app's import)
+    // decides; without one (a transfer), only someone who is a contributor in all their spaces.
+    const userId = userOf(c).id
+    const forSpace = c.req.query('space')
+    if (forSpace) {
+      if (!users.canUse(userId, forSpace)) return c.json({ error: 'not found' }, 404)
+      store.refuseContributor(forSpace, 'upload files')
+    } else {
+      const spaces = store.listUserSpaces(userId)
+      if (spaces.length && spaces.every((space) => store.memberRole(space.id, userId) === 'contributor')) throw new WriteRefused('contributors cannot upload files')
+    }
     const data = new Uint8Array(await c.req.arrayBuffer())
     if (mediaKey(data, key) !== key) return c.json({ error: 'the file does not match its key' }, 400)
     await media.put(data, key)
@@ -722,6 +880,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   api.post('/spaces/:id/import/capacities', bodyLimit({ maxSize: MAX_CAPACITIES_IMPORT_BYTES, onError: (c) => c.json({ error: 'the export is too large' }, 413) }), async (c) => {
     const space = store.getSpace(c.req.param('id'))
     if (!space) return c.json({ error: 'not found' }, 404)
+    store.refuseContributor(space.id, 'import notes')
     const body = await c.req.json<{ markdown?: unknown; media?: unknown }>().catch(() => undefined)
     if (!body?.markdown || typeof body.markdown !== 'object') return c.json({ error: 'send { markdown, media }' }, 400)
     const markdown = Object.fromEntries(Object.entries(body.markdown).filter((e): e is [string, string] => typeof e[1] === 'string'))
@@ -821,7 +980,6 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
       return c.json(store.getSpace(space.id))
     })
   )
-  const roleOf = (value: unknown): SpaceRole | undefined => (value === 'owner' || value === 'editor' ? value : undefined)
 
   api.get('/spaces/:id/members', (c) => c.json(memberList(c.req.param('id'))))
 
@@ -837,7 +995,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     accountChange(c, async () => {
       const body = await c.req.json<{ role?: string }>().catch(() => ({}) as { role?: string })
       const role = roleOf(body.role)
-      if (!role) return c.json({ error: 'role is owner or editor' }, 400)
+      if (!role) return c.json({ error: 'role is owner, editor or contributor' }, 400)
       users.setRole(c.req.param('id'), c.req.param('userId'), role)
       return c.json(memberList(c.req.param('id')))
     })
@@ -1093,6 +1251,18 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return respond(c, () => capturesOf(c).object({ spaceId: space.id, type: type.id, line, text: rest.join('\n'), channel, ...options, ...(answers ? { answers } : {}) }))
   })
 
+  /** Capture a file (multipart: `file`, optional `caption`, `channel`) into today's note of the space. */
+  api.post('/spaces/:id/captures/file', uploadLimit, async (c) => {
+    const space = store.getSpace(c.req.param('id'))
+    if (!space) return c.json({ error: 'not found' }, 404)
+    return respond(c, async () => {
+      const { file, field } = await readUpload(c)
+      const raw = field('channel')
+      const channel = /^[a-z]{1,20}$/.test(raw ?? '') ? raw! : 'app'
+      return capturesOf(c).file({ ...file, spaceId: space.id, channel })
+    })
+  })
+
   /** A line of food, as after /food: `{ text }` (core's logFoodLine, in the user's time zone). */
   api.post('/spaces/:id/food-line', async (c) => {
     const space = store.getSpace(c.req.param('id'))
@@ -1102,7 +1272,14 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   })
 
   // Weblinks -----------------------------------------------------------------
+  // Saving or refreshing a weblink fetches the page and stores its preview image before the object
+  // is written, so a contributor is refused before any of that (contributors.ts).
+  const refuseContributorOn = (objectId: Id) => {
+    const spaceId = store.objectSpaceId(objectId)
+    if (spaceId) store.refuseContributor(spaceId, 'save or refresh weblinks')
+  }
   const weblinkResponse = async (c: Context, run: () => Promise<ObjectRecord>) => {
+    refuseContributorOn(c.req.param('id') ?? '')
     try {
       return c.json(await run())
     } catch (error) {
@@ -1115,6 +1292,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   api.post('/spaces/:id/weblinks', async (c) => {
     const space = store.getSpace(c.req.param('id'))
     if (!space) return c.json({ error: 'not found' }, 404)
+    store.refuseContributor(space.id, 'save or refresh weblinks')
     const body = await c.req.json<{ url?: string; title?: string }>().catch(() => ({}) as { url?: string; title?: string })
     try {
       const { object, created } = await links.save(space.id, { url: body.url ?? '', ...(body.title ? { title: body.title } : {}) })
@@ -1262,7 +1440,9 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
   })
 
   api.post('/calendar-sources/:id/sync', async (c) => {
-    if (!store.getCalendarSource(c.req.param('id'))) return c.json({ error: 'not found' }, 404)
+    const source = store.getCalendarSource(c.req.param('id'))
+    if (!source) return c.json({ error: 'not found' }, 404)
+    store.refuseContributor(source.spaceId, 'sync calendar subscriptions')
     return c.json(await syncAndReturn(c.req.param('id')))
   })
 
@@ -1498,6 +1678,14 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
     return c.json({ unread: notifications.unread(userOf(c).id) })
   })
 
+  /** Objects whose relations point to these ids: `?ids=a,b&relations=r` (formulas reading the other side of a relation). */
+  api.get('/referrers', (c) => {
+    const list = (name: string) => (c.req.query(name) ?? '').split(',').filter(Boolean).slice(0, 200)
+    const spaces = spaceIdsOf(c)
+    const ids = list('ids').filter((id) => spaces.has(store.objectSpaceId(id) ?? ''))
+    return c.json(store.referrers(ids, list('relations')).filter((r) => spaces.has(r.object.spaceId)))
+  })
+
   api.get('/objects/:id/backlinks', (c) => {
     const spaces = spaceIdsOf(c)
     return c.json(store.backlinks(c.req.param('id')).filter((b) => spaces.has(b.object.spaceId)))
@@ -1667,6 +1855,7 @@ export function createApp({ store, media, now = () => new Date().toISOString(), 
           objects: result.objects.map((o) => ({ id: o.id, typeId: o.typeId, title: o.title })),
           ...(result.summary ? { summary: result.summary } : {}),
           ...(result.unreadable ? { unreadable: result.unreadable } : {}),
+          ...(result.cursor ? { cursor: result.cursor } : {}),
         },
         201
       )
