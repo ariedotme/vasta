@@ -173,6 +173,7 @@ export const ja: Messages = {
   'channel.raycast': 'Raycast',
   'channel.browser': 'ブラウザ',
   'channel.desktop': 'デスクトップアプリ',
+  'channel.share': '共有',
 
   // Navigation: TopBar, Sidebar, CommandPalette, NotificationBell -------------
   'nav.location': '現在地',
@@ -395,6 +396,13 @@ export const ja: Messages = {
   'capture.savedInUnread': '{destination}に{summary}を保存しました。{errors} は読み取れませんでした。',
   'capture.todayNoteIn': '「{space}」の今日のノート',
   'capture.noSpace': 'キャプチャ先のスペースがありません。',
+  'share.title': 'Vastaに共有',
+  'share.space': 'スペース',
+  'share.captionPlaceholder': 'メモやキャプションを追加…',
+  'share.hint': '{space}の今日のノートに保存されます。',
+  'share.empty': '共有された内容がありません。他のアプリからリンク、テキスト、またはファイルを共有してください。',
+  'share.removeFile': 'ファイルを削除',
+  'share.saving': '保存中…',
 
   // Pickers -------------------------------------------------------------------
   'picker.typePlaceholder': 'タイプ…',

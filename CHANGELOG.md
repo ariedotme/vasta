@@ -8,6 +8,11 @@ GitHub release page.
 
 ### Added
 
+- **Share to Vasta from Android** ([#26](https://github.com/ariedotme/vasta/issues/26)). Installing
+  Vasta as a web app on Android now adds it to the system share sheet for links, text and files,
+  opening a capture screen to review, pick a space and save them into today's note. (iOS Safari
+  still uses the Shortcuts recipe in Settings › Capture tokens.)
+  ([#117](https://github.com/ariedotme/vasta/pull/117), @radhofan)
 - **Contributors: a role between editor and read-only.** Owners can add someone to a space as a
   contributor (Settings › Space › Members, or `vasta space share --role contributor`).
   Contributors see everything and comment, and change only the properties a type opens to them

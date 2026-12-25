@@ -124,8 +124,8 @@ export async function captureAsks(text: string): Promise<TemplateAsk[]> {
 }
 
 /** `answers`: to the questions of the template a "/Type …" line starts from (captureAsks). */
-export async function captureText(text: string, channel: string, answers?: Record<string, string>): Promise<{ space: Space; answer: CaptureAnswer; food?: FoodLineAnswer; made?: Id }> {
-  const space = captureSpace()
+export async function captureText(text: string, channel: string, answers?: Record<string, string>, targetSpace?: Space): Promise<{ space: Space; answer: CaptureAnswer; food?: FoodLineAnswer; made?: Id }> {
+  const space = targetSpace ?? captureSpace()
   if (!space) throw new Error(t('capture.noSpace'))
   // "/food …" logs what was eaten instead (core's nutrition.ts).
   const eaten = foodCommand(text)

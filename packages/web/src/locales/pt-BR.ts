@@ -173,6 +173,7 @@ export const ptBR: Messages = {
   'channel.raycast': 'Raycast',
   'channel.browser': 'Navegador',
   'channel.desktop': 'App desktop',
+  'channel.share': 'Compartilhar',
 
   // Navigation ----------------------------------------------------------------
   'nav.location': 'Localização',
@@ -395,6 +396,13 @@ export const ptBR: Messages = {
   'capture.savedInUnread': '{summary} em {destination}. Não foi possível ler {errors}.',
   'capture.todayNoteIn': 'nota de hoje em {space}',
   'capture.noSpace': 'Não há nenhum espaço para capturar.',
+  'share.title': 'Compartilhar no Vasta',
+  'share.space': 'Espaço',
+  'share.captionPlaceholder': 'Adicione uma nota ou legenda…',
+  'share.hint': 'Salva na nota de hoje em {space}.',
+  'share.empty': 'Nada foi compartilhado. Compartilhe um link, texto ou arquivo de outro app para capturar aqui.',
+  'share.removeFile': 'Remover arquivo',
+  'share.saving': 'Salvando…',
 
   // Pickers -------------------------------------------------------------------
   'picker.typePlaceholder': 'Tipo…',

@@ -538,6 +538,14 @@ const http = {
    */
   capture: (spaceId: Id, text: string, channel: string, _day: string, typeId?: Id, answers?: Record<string, string>, destinations?: CaptureDestinations) =>
     request<CaptureAnswer>('POST', `/api/spaces/${spaceId}/captures`, { text, channel, typeId, answers, destinations }),
+  /** Capture a file into today's note of the space (embedded as an image/PDF/audio/video/file object). */
+  captureFile: (spaceId: Id, file: File, channel: string, caption?: string) => {
+    const form = new FormData()
+    form.set('file', file)
+    form.set('channel', channel)
+    if (caption?.trim()) form.set('caption', caption)
+    return request<CaptureAnswer>('POST', `/api/spaces/${spaceId}/captures/file`, form)
+  },
   /** Spaces in the trash that the user owned. */
   deletedSpaces: () => request<(Space & { deletedAt: string })[]>('GET', '/api/deleted-spaces'),
   restoreSpace: (id: Id) => request<Space>('POST', `/api/deleted-spaces/${id}/restore`),
@@ -692,6 +700,7 @@ const local: Partial<Api> = {
   refreshWeblink: viaServer(http.refreshWeblink),
   saveReadable: viaServer(http.saveReadable),
   uploadFile: viaServer(http.uploadFile),
+  captureFile: viaServer(http.captureFile),
   importCapacities: viaServer(http.importCapacities),
   deleteObjectForever: viaServer(http.deleteObjectForever),
   deleteTypeForever: viaServer(http.deleteTypeForever),

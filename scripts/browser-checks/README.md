@@ -32,6 +32,7 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node palette.mjs [chromium|webkit] [base]   # ⌘K: typing after an arrow pick puts the highlight back on the first row (Enter acts on it); Esc on suggestions leaves the line highlighted; a suggestion picked stays picked when a slow search lands, and a new list that lands late starts on its first row (MODE=json); reopening starts on the first row
     node typelink.mjs [chromium|webkit] [base]   # a /t/ link to a type of another space opens that space (page load and in-app); a missing, trashed or unshared type stays not found; MODE=json also: no "not found" while a slow lookup runs, and leaving before it ends does not switch spaces
     node capture.mjs [base]      # /Type in quick capture (embedded in today's note), a relation's values, ⌘K, the panel's bridge (MODE=json too)
+    node share-target.mjs [base] # Android PWA share target (needs built app on 5184 for the service worker): manifest share_target, multipart POST /share → 303 redirect → /share preview → captured into today's note with channel "share"
     node toggles.mjs [base]      # Tab nests under the line above (a toggle), ⇧Tab takes it out, /Toggle on a written line (MODE=json too)
     node todo.mjs [chromium|webkit] [base]   # to-do checkboxes sit level with their item's first line (one line, wrapped, nested)
     node icon-color.mjs [chromium|webkit] [base]   # an object's own icon color, picked next to the icon picker: the page, the type's list and ⌘K show it; Type's color takes it away

@@ -173,6 +173,7 @@ export const zhCN: Messages = {
   'channel.raycast': 'Raycast',
   'channel.browser': '浏览器',
   'channel.desktop': '桌面应用',
+  'channel.share': '分享',
 
   // Navigation: TopBar, Sidebar, CommandPalette, NotificationBell -------------
   'nav.location': '当前位置',
@@ -395,6 +396,13 @@ export const zhCN: Messages = {
   'capture.savedInUnread': '已将{summary}存入{destination}。未能解析 {errors}。',
   'capture.todayNoteIn': '“{space}”的今日日记',
   'capture.noSpace': '没有可供捕获的目标空间。',
+  'share.title': '分享到 Vasta',
+  'share.space': '空间',
+  'share.captionPlaceholder': '添加备注或说明…',
+  'share.hint': '保存到 {space} 的今日笔记。',
+  'share.empty': '没有收到分享内容。请从其他应用分享链接、文本或文件到这里。',
+  'share.removeFile': '移除文件',
+  'share.saving': '正在保存…',
 
   // Pickers -------------------------------------------------------------------
   'picker.typePlaceholder': '类型…',

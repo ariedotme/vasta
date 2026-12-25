@@ -173,6 +173,7 @@ export const es: Messages = {
   'channel.raycast': 'Raycast',
   'channel.browser': 'Navegador',
   'channel.desktop': 'App de escritorio',
+  'channel.share': 'Compartir',
 
   // Navigation: TopBar, Sidebar, CommandPalette, NotificationBell -------------
   'nav.location': 'Ubicación',
@@ -395,6 +396,13 @@ export const es: Messages = {
   'capture.savedInUnread': '{summary} en {destination}. No se pudo leer {errors}.',
   'capture.todayNoteIn': 'la nota de hoy en {space}',
   'capture.noSpace': 'No hay ningún espacio donde capturar.',
+  'share.title': 'Compartir en Vasta',
+  'share.space': 'Espacio',
+  'share.captionPlaceholder': 'Añade una nota o descripción…',
+  'share.hint': 'Se guarda en la nota de hoy en {space}.',
+  'share.empty': 'No se compartió nada. Comparte un enlace, texto o archivo desde otra app para capturarlo aquí.',
+  'share.removeFile': 'Quitar archivo',
+  'share.saving': 'Guardando…',
 
   // Pickers -------------------------------------------------------------------
   'picker.typePlaceholder': 'Tipo…',
