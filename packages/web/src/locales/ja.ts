@@ -2221,7 +2221,7 @@ export const ja: Messages = {
   'settings.telegram.renameTopic': 'トピック名を変更',
   'settings.telegram.topic': 'トピック {id}',
   'settings.telegram.otherSpace': '参加していないスペース',
-  'settings.telegram.spaceHint': 'グループやそのトピックをスペースに送るには、そのスペースのメンバーがそこで /space <名前> を送信します。そのスペースのメンバーだけがそこからキャプチャできます。',
+  'settings.telegram.spaceHint': 'グループやそのトピックをスペースに送るには、そのスペースのオーナーまたは編集者がそこで /space <名前> を送信します。そのスペースのメンバーだけがそこからキャプチャできます。',
 
   'settings.tokens.description': 'チャネルごとに別のトークンを発行できるため、他に影響せず個別に失効させられます。キャプチャはキャプチャ用スペースに保存されます。',
   'settings.tokens.codexLabel': 'Codex（~/.codex/config.toml、環境変数に VASTA_TOKEN を設定）',

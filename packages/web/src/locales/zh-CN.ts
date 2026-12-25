@@ -2221,7 +2221,7 @@ export const zhCN: Messages = {
   'settings.telegram.renameTopic': '重命名话题',
   'settings.telegram.topic': '话题 {id}',
   'settings.telegram.otherSpace': '你未加入的空间',
-  'settings.telegram.spaceHint': '要把一个群组或其中的话题发送到某个空间，请由该空间的成员在那里发送 /space <名称>。只有该空间的成员能在那里收集。',
+  'settings.telegram.spaceHint': '要把一个群组或其中的话题发送到某个空间，请由该空间的所有者或编辑者在那里发送 /space <名称>。只有该空间的成员能在那里收集。',
 
   'settings.tokens.description': '为每个渠道创建独立令牌，以便随时单独吊销而不影响其他工具。捕获的内容将存入你的默认捕获空间。',
   'settings.tokens.codexLabel': 'Codex（~/.codex/config.toml，并在环境变量中设置 VASTA_TOKEN）',

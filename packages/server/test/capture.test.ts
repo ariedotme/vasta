@@ -425,12 +425,15 @@ describe('Telegram bot', () => {
     store.putSpace({ id: 'acme', name: 'Acme', sidebar: [], createdAt: '2026-10-18T12:00:00.000Z' })
     for (const type of createBuiltinTypes('acme', '2026-10-18T00:00:00.000Z')) store.putType(type)
     store.putMember({ spaceId: 'acme', userId: arie.id, role: 'owner', createdAt: '2026-10-18T00:00:00.000Z' })
-    // Ana is in Space only; Bea is in Space and an editor of Acme.
+    // Ana is in Space only; Bea is in Space and an editor of Acme; Gus is in Space and a contributor in Acme.
     const ana = asUser(raw, store, { username: 'ana', spaces: ['s'] })
     store.putUser({ ...ana.user, telegramUserId: 8 })
     const bea = asUser(raw, store, { username: 'bea', spaces: ['s'] })
     store.putUser({ ...bea.user, telegramUserId: 9 })
     store.putMember({ spaceId: 'acme', userId: bea.user.id, role: 'editor', createdAt: '2026-10-18T00:00:00.000Z' })
+    const gus = asUser(raw, store, { username: 'gus', spaces: ['s'] })
+    store.putUser({ ...gus.user, telegramUserId: 10 })
+    store.putMember({ spaceId: 'acme', userId: gus.user.id, role: 'contributor', createdAt: '2026-10-18T00:00:00.000Z' })
 
     let id = 0
     const message = (thread: number | undefined, text: string, from: number, type: 'supergroup' | 'private' = 'supergroup'): TelegramUpdate => ({
@@ -452,8 +455,15 @@ describe('Telegram bot', () => {
     expect(await send(message(undefined, '/space', 99, 'private'), message(undefined, '/space Acme', 99))).toEqual([])
     expect(await send(message(undefined, '/space Acme', 7, 'private'))).toEqual([expect.stringMatching(/^In a private chat/)])
 
+    // A contributor of Acme cannot link a chat or topic to Acme, nor change/unlink one linked to it.
+    expect(await send(message(20, '/space acme', 10))).toEqual(['Only owners and editors of “Acme” can send a chat or topic there.'])
+
     // The whole chat goes to Acme; a topic of it then takes Acme's say too.
     expect(await send(message(undefined, '/space acme', 7))).toEqual(['Linked: what members of “Acme” send in this chat now goes there. Messages from anyone else are not saved.'])
+    expect(await send(message(undefined, '/space none', 10), message(20, '/space Space', 10))).toEqual([
+      'Only owners and editors of the space this chat goes to can change it.',
+      'Only owners and editors of the space this chat goes to can change where its topics go.',
+    ])
     expect(await send(message(20, '/space Space', 8), message(20, '/space Space', 9))).toEqual([
       'Only members of the space this chat goes to can change where its topics go.',
       'Linked: what members of “Space” send in this topic now goes there. Messages from anyone else are not saved.',

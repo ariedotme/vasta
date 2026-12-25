@@ -2221,7 +2221,7 @@ export const es: Messages = {
   'settings.telegram.renameTopic': 'Renombrar tema',
   'settings.telegram.topic': 'Tema {id}',
   'settings.telegram.otherSpace': 'un espacio del que no eres miembro',
-  'settings.telegram.spaceHint': 'Para enviar un grupo, o uno de sus temas, a un espacio, un miembro de ese espacio envía /space <nombre> allí. Solo los miembros de ese espacio capturan allí.',
+  'settings.telegram.spaceHint': 'Para enviar un grupo, o uno de sus temas, a un espacio, un propietario o editor de ese espacio envía /space <nombre> allí. Solo los miembros de ese espacio capturan allí.',
 
   'settings.tokens.description': 'Cada canal tiene su propio token, así puedes revocar uno sin afectar a los demás. Las capturas van a tu espacio de captura.',
   'settings.tokens.codexLabel': 'Codex (~/.codex/config.toml, con VASTA_TOKEN en el entorno)',

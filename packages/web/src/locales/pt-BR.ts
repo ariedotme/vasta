@@ -2221,7 +2221,7 @@ export const ptBR: Messages = {
   'settings.telegram.renameTopic': 'Renomear tópico',
   'settings.telegram.topic': 'Tópico {id}',
   'settings.telegram.otherSpace': 'um espaço do qual você não é membro',
-  'settings.telegram.spaceHint': 'Para enviar um grupo, ou um dos seus tópicos, a um espaço, um membro desse espaço envia /space <nome> lá. Só os membros desse espaço capturam lá.',
+  'settings.telegram.spaceHint': 'Para enviar um grupo, ou um dos seus tópicos, a um espaço, um proprietário ou editor desse espaço envia /space <nome> lá. Só os membros desse espaço capturam lá.',
 
   'settings.tokens.description': 'Cada canal recebe seu próprio token, para que você possa revogar um sem afetar os outros. Capturas vão para o seu espaço de captura.',
   'settings.tokens.codexLabel': 'Codex (~/.codex/config.toml, com VASTA_TOKEN no ambiente)',

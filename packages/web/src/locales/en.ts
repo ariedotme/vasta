@@ -2221,7 +2221,7 @@ export const en = {
   'settings.telegram.renameTopic': 'Rename topic',
   'settings.telegram.topic': 'Topic {id}',
   'settings.telegram.otherSpace': 'a space you are not in',
-  'settings.telegram.spaceHint': 'To send a group, or one of its topics, to a space, a member of that space sends /space <name> there. Only that space’s members capture there.',
+  'settings.telegram.spaceHint': 'To send a group, or one of its topics, to a space, an owner or editor of that space sends /space <name> there. Only that space’s members capture there.',
 
   'settings.tokens.description': 'Each channel gets its own token, so you can revoke one without touching the others. Captures go to your capture space.',
   'settings.tokens.codexLabel': 'Codex (~/.codex/config.toml, with VASTA_TOKEN in the environment)',
