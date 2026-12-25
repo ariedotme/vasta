@@ -28,6 +28,14 @@ everywhere: the page). Links elsewhere (mentions, the sidebar, ⌘K, the calenda
 (`openObject`, and `ObjectLink` in templates), which decides page or pane; the pane is `?pane=<id>`
 on the page's address. The link of the object the pane shows is tinted (`bg-hover`). Phones: no pane.
 
+**Phone sheets**: on a phone (below 768px and touch: `isTouchPhone` in `lib/viewport.ts`; a narrow
+window with a mouse is not one) a menu or picker is a bottom sheet, not a pop-up: a dimmed
+page, a rounded panel with a grab handle (`BottomSheet`), rows at least 44px high and text boxes at
+16px (`.vasta-sheet` in `style.css`, so no menu sizes its own rows). It closes on a tap on the dimmed
+area, a pull on the handle, Escape or Back. `PopoverMenu` and the context menu (`ContextMenuHost`)
+are the two places that decide it, so a new menu built on them gets it for free; a context menu's
+submenu takes the sheet's list place, headed by a Back row. Desktop keeps the anchored pop-up.
+
 **Sidebar top**: Calendar, Inbox and Tasks (⌘1, ⌘2, ⌘3, in that order), the places visited every
 day, above the user's sections; Tasks is never listed again among the types. Today is not a row:
 ⌘D ("day"), G then T.
