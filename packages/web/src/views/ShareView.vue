@@ -2,7 +2,7 @@
 // Android PWA Web Share Target landing page (/share): receives links, text and files stashed by
 // public/sw.js (or GET query params), lets the user review or pick a space, and captures them
 // into today's note (or a typed object via "/Type …").
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { findUrls } from '@vasta/core'
 import type { CaptureAnswer } from '@vasta/core/client'
@@ -10,7 +10,7 @@ import { captureSpace, captureText, openCapture, todayRoute } from '../lib/actio
 import { api } from '../lib/api.ts'
 import { t } from '../lib/i18n.ts'
 import { clearSharedPayload, composeShareText, formatShareSize, readSharedPayload, sharePayloadFromQuery } from '../lib/share.ts'
-import { notice, workspace } from '../lib/state.ts'
+import { loadWorkspace, notice, workspace } from '../lib/state.ts'
 import AppIcon from '../components/AppIcon.vue'
 
 interface AttachedFile {
@@ -42,9 +42,18 @@ function removeFile(index: number) {
   if (removed?.preview) URL.revokeObjectURL(removed.preview)
 }
 
-onMounted(async () => {
+let loadToken = 0
+async function loadShare() {
+  const token = ++loadToken
+  loading.value = true
+  empty.value = false
+  error.value = ''
+  text.value = ''
+  revokePreviews(files.value)
+  files.value = []
   try {
     const payload = (shareId.value ? await readSharedPayload(shareId.value) : null) ?? sharePayloadFromQuery(route.query)
+    if (token !== loadToken) return
     if (!payload || (!composeShareText(payload) && !payload.files.length)) {
       empty.value = true
       return
@@ -55,11 +64,14 @@ onMounted(async () => {
       preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined,
     }))
   } catch (failure) {
+    if (token !== loadToken) return
     error.value = failure instanceof Error ? failure.message : String(failure)
   } finally {
-    loading.value = false
+    if (token === loadToken) loading.value = false
   }
-})
+}
+
+watch(() => route.fullPath, () => void loadShare(), { immediate: true })
 
 onBeforeUnmount(() => revokePreviews(files.value))
 
@@ -116,6 +128,7 @@ async function save() {
     if (madeId && lastAnswer) {
       await openCapture(space, lastAnswer, madeId)
     } else {
+      if (workspace.space?.id !== space.id) await loadWorkspace(space.id)
       await router.replace(todayRoute())
     }
   } catch (failure) {
