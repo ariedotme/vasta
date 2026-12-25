@@ -217,7 +217,7 @@ variables resolved when rendering:
 `parent` is the object the query is embedded in (optionally one of its fields), `today` is the
 current date (shifted by `offsetDays`). Dates compare by day in the viewer's time zone; a daily
 note's `createdAt` resolves to its date, as Capacities dates daily notes that way. Filters without
-a value yet do not narrow the results. `me` is the user looking (for person fields). Views (`list`, `grid`, `wall`, `table`, `kanban`, `gallery`, `embed`) are display
+a value yet do not narrow the results. `me` is the user looking (for person fields). Views (`list`, `grid`, `wall`, `table`, `kanban`, `gallery`, `calendar`, `embed`) are display
 settings saved on a type, or carried by a query object in `query.layout`.
 
 A filter's `field` can go through a relation: `author.country` is the field `country` (a property
@@ -264,6 +264,18 @@ values and its rank in one save (`lib/board.ts`); dragging uses pointer events, 
 after a long press (where phones also open a menu: not on boards) and a quick swipe scrolls. "+"
 at the bottom of a column makes a card with that column's (and lane's) value. The built-in Task
 also has `blocked` (checkbox, "Blocked", hidden when empty), which cards show as a red flag.
+
+**Calendars** (the `calendar` layout, `components/CalendarLayout.vue`): the view's objects on the
+days of one date, with `ViewDef.calendar` / `QueryDef.calendar` (`CalendarSettings`): `field` is a
+date property's id, `date` (the object's own date), `createdAt` or `updatedAt` (unset: the types'
+first date property, else their own date, else created), and `range` is `month` (the default) or
+`week` (three days on a phone). Dates come from the calendar route for the days shown only, with
+repeats expanded, and are kept to the objects the view shows; created and updated are placed in the
+app (`lib/calendar-view.ts`). As on the Calendar page, a date moves by dragging, a timed one resizes
+by its end, an occurrence of a repeating date asks which ones change, and a click on an empty day
+makes an object of the view's types with that date. Objects without the date wait in a side list
+and drag onto a day; a date property dragged back onto it is cleared. Created and updated dates do
+not move. A query's `limit` (an embedded query) does not apply to a calendar.
 
 ## Formulas
 

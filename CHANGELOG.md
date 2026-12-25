@@ -8,6 +8,13 @@ GitHub release page.
 
 ### Added
 
+- **Calendar layout for type views and queries.** Next to List, Grid, Wall, Gallery, Table and
+  Board, a view can now be a Calendar: its objects on the days of a date you pick (Tasks by Due,
+  Content by Publication date, or when they were created or last edited), by month or by week.
+  Drag an object to another day to change its date, or a timed one's end to change how long it
+  lasts; click an empty day to make a new one with that date. Objects without the date wait in a
+  side list, from which they drag onto a day. The view's filters still apply, and it reads only
+  the days shown. ([#109](https://github.com/ariedotme/vasta/pull/109), @lugopt)
 - **Telegram: send a group, or one of its topics, to a space.** In a group the bot listens in, a
   member of a space sends `/space Acme` to link the whole chat, or the forum topic it is sent in, to
   that space: what members of Acme send there is saved in Acme, not in their capture space. Anyone

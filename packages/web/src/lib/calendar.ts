@@ -1,6 +1,6 @@
 // Calendar page helpers: visible ranges per view, the week's first day, repeat rules, and the
 // edits the calendar makes to objects (move a date, tick a task, create something on a day).
-import type { CalendarEntry, DateValue, Id, ObjectType, PropertyDef } from '@vasta/core'
+import type { CalendarEntry, DateValue, Id, ObjectRecord, ObjectType, PropertyDef } from '@vasta/core'
 import { addDays, daysBetween, statusProperty } from '@vasta/core'
 import type { OccurrenceScope } from '@vasta/core/calendar'
 import { api } from './api.ts'
@@ -305,54 +305,63 @@ export function askScope(action: 'change' | 'delete') {
 
 /**
  * Give an entry new times: a single date changes; for an occurrence of a repeating one, the user
- * picks this one, this and the following, or all. False when they cancelled.
+ * picks this one, this and the following, or all. Undefined when they cancelled.
  */
 export async function changeEntryTimes(
   entry: CalendarEntry,
   times: { start: string; end?: string; resolution?: 'day' | 'time' } | { cancelled: true }
-): Promise<boolean> {
-  if (!entry.objectId || !entry.field) return false
+): Promise<ObjectRecord | undefined> {
+  if (!entry.objectId || !entry.field) return undefined
   if (entry.recurring && entry.occurrence) {
     const scope = await askScope('cancelled' in times ? 'delete' : 'change')
-    if (!scope) return false
+    if (!scope) return undefined
     const result = await api.changeOccurrence({ objectId: entry.objectId, field: entry.field, occurrence: entry.occurrence, scope, change: times }, viewerTimeZone())
     primeFromObject(result.object)
     if (result.created) primeFromObject(result.created)
-    return true
+    return result.object
   }
-  if ('cancelled' in times) return false
-  await updateEntryDate(entry, (value) => {
+  if ('cancelled' in times) return undefined
+  return updateEntryDate(entry, (value) => {
     const { end: _end, ...rest } = value
     return { ...rest, ...(times.resolution ? { resolution: times.resolution } : {}), start: times.start, ...(times.end ? { end: times.end } : {}) }
   })
-  return true
 }
 
 /** Set or clear a date property on an object (used when scheduling or unscheduling from the sidebar). */
-export async function setObjectSchedule(objectId: Id, field: Id, value: DateValue | undefined) {
-  await setProperty(objectId, field, value ? { kind: 'date', value } : undefined)
+export function setObjectSchedule(objectId: Id, field: Id, value: DateValue | undefined): Promise<ObjectRecord> {
+  return setProperty(objectId, field, value ? { kind: 'date', value } : undefined)
 }
 
-/** Clear the date property of a calendar entry (unscheduling it from the calendar). */
-export async function clearEntryDate(entry: CalendarEntry): Promise<boolean> {
-  if (!entry.objectId || !entry.field || entry.kind !== 'property') return false
-  await setObjectSchedule(entry.objectId, entry.field, undefined)
-  return true
+/** Clear the date of a calendar entry (a date property or the object's own date, unscheduling it). */
+export async function clearEntryDate(entry: CalendarEntry): Promise<ObjectRecord | undefined> {
+  if (!entry.objectId || !entry.field) return undefined
+  if (entry.kind === 'property') return setObjectSchedule(entry.objectId, entry.field, undefined)
+  if (entry.kind === 'object' && entry.field === 'date') {
+    const object = await api.object(entry.objectId)
+    if (!object.date) return undefined
+    const { date: _date, ...rest } = object
+    const saved = await api.saveObject(rest)
+    primeFromObject(saved)
+    return saved
+  }
+  return undefined
 }
 
 /** Load an object, change one of its dates and save it. */
-export async function updateEntryDate(entry: CalendarEntry, change: (value: DateValue) => DateValue) {
-  if (!entry.objectId || !entry.field) return
+export async function updateEntryDate(entry: CalendarEntry, change: (value: DateValue) => DateValue): Promise<ObjectRecord | undefined> {
+  if (!entry.objectId || !entry.field) return undefined
   const object = await api.object(entry.objectId)
   if (entry.field === 'date') {
-    if (!object.date) return
+    if (!object.date) return undefined
     object.date = change(object.date)
   } else {
     const current = object.props[entry.field]
-    if (current?.kind !== 'date') return
+    if (current?.kind !== 'date') return undefined
     object.props[entry.field] = { kind: 'date', value: change(current.value) }
   }
-  primeFromObject(await api.saveObject(object))
+  const saved = await api.saveObject(object)
+  primeFromObject(saved)
+  return saved
 }
 
 /** The status option of a type's status property that means done or to-do. */

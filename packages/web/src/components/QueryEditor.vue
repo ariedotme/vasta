@@ -23,6 +23,7 @@ const LAYOUTS = computed<{ layout: ViewLayout; label: string; icon: string }[]>(
   { layout: 'gallery', label: t('views.layout.gallery'), icon: 'ph:images' },
   { layout: 'table', label: t('views.layout.table'), icon: 'ph:table' },
   { layout: 'kanban', label: t('views.layout.kanban'), icon: 'ph:kanban' },
+  { layout: 'calendar', label: t('views.layout.calendar'), icon: 'ph:calendar-blank' },
 ])
 
 const update = (patch: Partial<QueryDef>) => {

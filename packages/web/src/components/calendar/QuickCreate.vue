@@ -1,24 +1,26 @@
 <script setup lang="ts">
 // Create an object on a day (or at a time) from the calendar: a title and a type with a date
-// property; the date goes into that property. Tasks use their due date.
+// property; the date goes into that property. Tasks use their due date. A calendar view passes its
+// types and the date it shows (`field`: a date property, or "date" for the object's own date).
 import { computed, onMounted, ref } from 'vue'
-import type { DateValue, ObjectType } from '@vasta/core'
+import type { DateValue, Id, ObjectRecord, ObjectType } from '@vasta/core'
 import { createObject } from '../../lib/actions.ts'
 import { dateProperties, formatClock, formatDayShort, instantAt } from '../../lib/calendar.ts'
+import { quickCreateTargetField, quickCreateTypes } from '../../lib/calendar-view.ts'
 import { iconTextClasses } from '../../lib/colors.ts'
 import { propName, t, typeName } from '../../lib/i18n.ts'
 import { mod } from '../../lib/shortcuts.ts'
 import { workspace } from '../../lib/state.ts'
 import AppIcon from '../AppIcon.vue'
 
-const props = defineProps<{ day: string; minutes?: number | undefined; title?: string; end?: string }>()
-const emit = defineEmits<{ done: [] }>()
+const props = defineProps<{ day: string; minutes?: number | undefined; title?: string; end?: string; typeIds?: Id[]; field?: string }>()
+const emit = defineEmits<{ done: [created?: ObjectRecord] }>()
 
 const TYPE_KEY = 'vasta.calendar.createType'
+/** The date property the new object's date goes into, or "date" for its own date. */
+const targetField = (item: ObjectType) => quickCreateTargetField(item, props.field, !!props.typeIds?.length)
 const types = computed(() =>
-  workspace.types
-    .filter((item) => !item.deletedAt && dateProperties(item).length)
-    .sort((a, b) => (a.system === 'task' ? -1 : b.system === 'task' ? 1 : typeName(a).localeCompare(typeName(b))))
+  quickCreateTypes(workspace.types, props.typeIds, props.field).sort((a, b) => (a.system === 'task' ? -1 : b.system === 'task' ? 1 : typeName(a).localeCompare(typeName(b))))
 )
 let remembered = ''
 try {
@@ -44,15 +46,16 @@ function dateFor(target: ObjectType): DateValue {
 
 async function create(open: boolean) {
   const target = type.value
-  const def = dateProperties(target)[0]
-  if (!target || !def || busy.value) return
+  const field = target ? targetField(target) : undefined
+  if (!target || !field || busy.value) return
   busy.value = true
   try {
     localStorage.setItem(TYPE_KEY, target.id)
   } catch {}
   try {
-    await createObject(target.id, { title: title.value.trim(), props: { [def.id]: { kind: 'date', value: dateFor(target) } } }, open)
-    emit('done')
+    const date = dateFor(target)
+    const created = await createObject(target.id, field === 'date' ? { title: title.value.trim(), date } : { title: title.value.trim(), props: { [field]: { kind: 'date', value: date } } }, open)
+    emit('done', created)
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -73,7 +76,7 @@ onMounted(() => input.value?.focus())
       :placeholder="t('object.titleLabel')"
       @keydown.enter.prevent="create($event.metaKey || $event.ctrlKey)"
     />
-    <div v-if="types.length" class="flex flex-wrap gap-1">
+    <div v-if="types.length > 1 || (types.length && !typeIds?.length)" class="flex flex-wrap gap-1">
       <button
         v-for="item in types"
         :key="item.id"
@@ -84,8 +87,8 @@ onMounted(() => input.value?.focus())
         <AppIcon :icon="item.icon" fallback="ph:cube" :size="12" :class="item.id !== typeId && item.color ? iconTextClasses[item.color] : ''" />{{ typeName(item) }}
       </button>
     </div>
-    <p v-else class="text-xs text-ink-faint">{{ t('calendar.quick.noDateTypes') }}</p>
-    <p v-if="type && dateProperties(type).length > 1" class="text-xs text-ink-faint">{{ t('calendar.quick.goesInto', { prop: propName(dateProperties(type)[0]!) }) }}</p>
+    <p v-else-if="!types.length" class="text-xs text-ink-faint">{{ t('calendar.quick.noDateTypes') }}</p>
+    <p v-if="type && !field && dateProperties(type).length > 1" class="text-xs text-ink-faint">{{ t('calendar.quick.goesInto', { prop: propName(dateProperties(type)[0]!) }) }}</p>
     <p v-if="error" class="text-xs text-red-600">{{ error }}</p>
     <div class="flex gap-1.5">
       <button class="flex-1 rounded-lg bg-ink px-2.5 py-1.5 text-surface disabled:opacity-40" :disabled="!type || busy" @click="create(false)">{{ t('common.create') }}</button>

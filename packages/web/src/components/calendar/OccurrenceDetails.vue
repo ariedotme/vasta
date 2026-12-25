@@ -3,7 +3,7 @@
 // to retime or delete it. Both ask whether the change is for this occurrence, this and the
 // following, or all of them (lib/calendar.ts, changeEntryTimes).
 import { computed, ref } from 'vue'
-import type { CalendarEntry, DateValue } from '@vasta/core'
+import type { CalendarEntry, DateValue, ObjectRecord } from '@vasta/core'
 import { dayKey } from '../../lib/actions.ts'
 import { changeEntryTimes, describeRepeat, entryTime, formatDayShort } from '../../lib/calendar.ts'
 import { displayTitle } from '../../lib/format.ts'
@@ -13,7 +13,7 @@ import AppIcon from '../AppIcon.vue'
 import ObjectLink from '../ObjectLink.vue'
 
 const props = defineProps<{ entry: CalendarEntry }>()
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ done: [saved?: ObjectRecord] }>()
 
 const summary = computed(() => summaryOf(props.entry.objectId ?? ''))
 const type = computed(() => typesById.value.get(summary.value?.typeId ?? ''))
@@ -67,7 +67,8 @@ async function run(change: Parameters<typeof changeEntryTimes>[1]) {
   if (busy.value) return
   busy.value = true
   try {
-    if (await changeEntryTimes(props.entry, change)) emit('done')
+    const saved = await changeEntryTimes(props.entry, change)
+    if (saved) emit('done', saved)
   } catch (error) {
     lastError.value = (error as Error).message
   } finally {
