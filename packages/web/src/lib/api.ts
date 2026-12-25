@@ -487,7 +487,9 @@ const http = {
   /** Which of these media files (by key) the server lacks. */
   missingMedia: (keys: string[]) => request<{ missing: string[] }>('POST', '/api/import/media', { keys }),
   /** Store a media file under its key ("<sha256>.<extension>"). */
-  putMedia: (key: string, data: Uint8Array) => request<void>('PUT', `/api/import/media/${key}`, new Blob([data as Uint8Array<ArrayBuffer>])),
+  /** `spaceId`: the space the file is for, so a contributor there is refused before it is stored. */
+  putMedia: (key: string, data: Uint8Array, spaceId?: Id) =>
+    request<void>('PUT', `/api/import/media/${key}${spaceId ? `?space=${encodeURIComponent(spaceId)}` : ''}`, new Blob([data as Uint8Array<ArrayBuffer>])),
   /** Import a Capacities export's space folder into a space (lib/capacities-import.ts). */
   importCapacities: (spaceId: Id, body: { markdown: Record<string, string>; media: Record<string, { key: string; name: string; sizeBytes: number; mimeType?: string }> }) =>
     request<CapacitiesImportReport>('POST', `/api/spaces/${spaceId}/import/capacities`, body),

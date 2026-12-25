@@ -8,6 +8,14 @@ GitHub release page.
 
 ### Added
 
+- **Contributors: a role between editor and read-only.** Owners can add someone to a space as a
+  contributor (Settings › Space › Members, or `vasta space share --role contributor`).
+  Contributors see everything and comment, and change only the properties a type opens to them
+  (`contributors` on the property, set over the API for now), on every object or only where they
+  are the assignee. The server refuses everything else they try, from the app, a sync, the API,
+  an agent, a capture or Telegram: making or trashing objects, editing titles and text, tags,
+  covers, types, views, the space and its calendars, and uploads. The app does not yet hide what
+  they cannot change. ([#108](https://github.com/ariedotme/vasta/pull/108), @lugopt)
 - **Formulas: the other side of a relation, and project progress from its tasks.** A formula can
   read the objects pointing to this one, by the name that side shows: on a project, `{Tasks}` is
   the tasks whose Project relation points to it and `{Tasks.Estimate}` their estimates. A new
