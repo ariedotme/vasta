@@ -13,6 +13,31 @@ GitHub release page.
   opening a capture screen to review, pick a space and save them into today's note. (iOS Safari
   still uses the Shortcuts recipe in Settings › Capture tokens.)
   ([#117](https://github.com/ariedotme/vasta/pull/117), @radhofan)
+- **Contributors: a role between editor and read-only.** Owners can add someone to a space as a
+  contributor (Settings › Space › Members, or `vasta space share --role contributor`).
+  Contributors see everything and comment, and change only the properties a type opens to them
+  (`contributors` on the property, set over the API for now), on every object or only where they
+  are the assignee. The server refuses everything else they try, from the app, a sync, the API,
+  an agent, a capture or Telegram: making or trashing objects, editing titles and text, tags,
+  covers, types, views, the space and its calendars, and uploads. The app does not yet hide what
+  they cannot change. ([#108](https://github.com/ariedotme/vasta/pull/108), @lugopt)
+- **Formulas: the other side of a relation, and project progress from its tasks.** A formula can
+  read the objects pointing to this one, by the name that side shows: on a project, `{Tasks}` is
+  the tasks whose Project relation points to it and `{Tasks.Estimate}` their estimates. A new
+  built-in field, Done, is true when an object's status is in the done category, and `countif()`
+  counts the values equal to one, so a project's progress reads
+  `countif({Tasks.Done}, true) / count({Tasks})`. Sorting and filtering by such a formula work as
+  with any other. ([#107](https://github.com/ariedotme/vasta/pull/107), @lugopt)
+
+### Changed
+
+- **Menus on a phone come up from the bottom.** The small pop-up menus and pickers (a page's More
+  menu, Sort, Group, date and property pickers, right-click and long-press menus) are now a sheet
+  along the bottom of the screen, within reach of your thumb: a grab handle, rows at least 44px
+  high and a dimmed page behind it. Tap the dimmed area, pull the handle down, or press Back to
+  close it; a submenu slides in with a Back row at its top. On a larger screen, and in a narrow window
+  used with a mouse, nothing changes.
+  ([#116](https://github.com/ariedotme/vasta/pull/116), @bokehsec)
 
 ## 0.16.0 (2026-12-14)
 

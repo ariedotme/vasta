@@ -2,7 +2,7 @@
 // it runs, and by the server over HTTP otherwise. What only the server can do (fetch a page, store
 // a file, delete for good, members, subscriptions) always goes to it, with the replica synced
 // before and after.
-import type { ActivityEntry, AgentSettings, ApiToken, FlowMetrics, Backlink, CalendarEntry, CalendarSource, ColorName, DocNode, FoodEntry, FoodLineAnswer, Icon, Id, InboxPreferences, Invite, LogFoodInput, NutritionSettings, ObjectRecord, ObjectSummary, ObjectType, QueryDef, Space, SpaceRole, TokenScope, User } from '@vasta/core'
+import type { ActivityEntry, AgentSettings, ApiToken, FlowMetrics, Backlink, CalendarEntry, CalendarSource, ColorName, DocNode, FoodEntry, FoodLineAnswer, Icon, Id, InboxPreferences, Invite, LogFoodInput, NutritionSettings, ObjectRecord, ObjectSummary, ObjectType, QueryDef, Referrer, Space, SpaceRole, TokenScope, User } from '@vasta/core'
 import { SYNC_PROTOCOL, dayIn, type CaptureDestinations } from '@vasta/core'
 import type { OccurrenceEdit } from '@vasta/core/calendar'
 import type { CaptureAnswer } from '@vasta/core/client'
@@ -463,6 +463,9 @@ const http = {
   summaries: (ids: Id[]) => request<ObjectSummary[]>('GET', `/api/objects?ids=${ids.map(encodeURIComponent).join(',')}`),
   object: (id: Id) => request<ObjectRecord>('GET', `/api/objects/${id}`),
   backlinks: (id: Id) => request<Backlink[]>('GET', `/api/objects/${id}/backlinks`),
+  /** Objects whose relations `relations` point to these ids (formulas reading the other side of a relation). */
+  referrers: (ids: Id[], relations: Id[]) =>
+    request<Referrer[]>('GET', `/api/referrers?ids=${ids.map(encodeURIComponent).join(',')}&relations=${relations.map(encodeURIComponent).join(',')}`),
   /** The id of the block at `path` in a field of the object's text, given one when it has none (core's blocks.ts). */
   blockId: async (objectId: Id, field: Id, path: number[]) => (await request<{ id: string }>('POST', `/api/objects/${objectId}/block-ids`, { field, path })).id,
   /** With `line`, the title and properties are read from it, e.g. `Dune author:"Frank Herbert"` (core's capture-line.ts). */
@@ -484,7 +487,9 @@ const http = {
   /** Which of these media files (by key) the server lacks. */
   missingMedia: (keys: string[]) => request<{ missing: string[] }>('POST', '/api/import/media', { keys }),
   /** Store a media file under its key ("<sha256>.<extension>"). */
-  putMedia: (key: string, data: Uint8Array) => request<void>('PUT', `/api/import/media/${key}`, new Blob([data as Uint8Array<ArrayBuffer>])),
+  /** `spaceId`: the space the file is for, so a contributor there is refused before it is stored. */
+  putMedia: (key: string, data: Uint8Array, spaceId?: Id) =>
+    request<void>('PUT', `/api/import/media/${key}${spaceId ? `?space=${encodeURIComponent(spaceId)}` : ''}`, new Blob([data as Uint8Array<ArrayBuffer>])),
   /** Import a Capacities export's space folder into a space (lib/capacities-import.ts). */
   importCapacities: (spaceId: Id, body: { markdown: Record<string, string>; media: Record<string, { key: string; name: string; sizeBytes: number; mimeType?: string }> }) =>
     request<CapacitiesImportReport>('POST', `/api/spaces/${spaceId}/import/capacities`, body),
@@ -646,6 +651,7 @@ const local: Partial<Api> = {
   summaries: (ids) => callStore('getObjectSummaries', ids),
   object: pullingIfMissing((id) => callStore('requireObject', id)),
   backlinks: (id) => callStore('backlinks', id),
+  referrers: (ids, relations) => callStore('referrers', ids, relations),
   blockId: async (objectId, field, path) => {
     const id = await callStore('ensureBlockId', objectId, field, path, now())
     if (!id) throw new Error(t('errors.blockGone'))

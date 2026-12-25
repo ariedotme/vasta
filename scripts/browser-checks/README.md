@@ -16,6 +16,7 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node device.mjs; node update.mjs
     node page-width.mjs [chromium|webkit]   # Vite on 5183 only: Appearance choice, persistence, object/daily-note widths, columns, phones and panes (MODE=json too; SETTINGS=0 skips the headless WebKit Settings hang)
     node phone-keyboard.mjs [chromium|webkit] [base]   # a note on a phone with the keyboard up (faked by shrinking visualViewport): a short note's and a long note's line being typed stay above it; the room made for it goes with it
+    node phone-sheets.mjs [chromium|webkit] [base]   # phone menus are a bottom sheet (grab handle, 44px rows, dimmed page): a tap on the dimmed area, a pull on the handle and Back close it and touch nothing under it; a long-press menu's submenu slides in with a Back row; desktop width and a narrow window with a mouse keep the pop-ups (ALL=1: go on after a failure; SHOTS=<dir>: screenshots)
     node desktop.mjs [base]      # Settings › This device: download links, the desktop app's version and shortcut
     node firstsync.mjs [chromium|webkit]   # LAST_OBJECT=<id>: also open it offline
     node refused.mjs             # a refused change: toast, Settings list, dismiss (PHONE=1, SHOTS=<dir>)

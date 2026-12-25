@@ -203,6 +203,44 @@ describe.each(backends)('shared store on %s', (_name, open) => {
     store.close()
   })
 
+  it('runs queries on formulas that read the other side of a relation', () => {
+    const store = setUp()
+    const page = store.getType(builtinTypeId('s', 'page'))!
+    const statuses = [{ id: 'open', label: 'Open', status: 'todo' as const }, { id: 'closed', label: 'Closed', status: 'done' as const }]
+    const progress = { id: 'progress', kind: 'formula' as const, name: 'Progress', expression: 'countif({~project.done}, true) / count({~project})' }
+    store.putType({ ...page, id: 'project', system: undefined, name: 'Project', pluralName: 'Projects', properties: [progress] })
+    store.putType({
+      ...page,
+      id: 'job',
+      system: undefined,
+      name: 'Job',
+      pluralName: 'Jobs',
+      properties: [{ id: 'project', kind: 'relation', name: 'Project', targetTypeIds: ['project'], multiple: false }, { id: 'state', kind: 'select', name: 'State', multiple: false, options: statuses }],
+    })
+    store.putObject(object('a', 'Alpha', { typeId: 'project' }))
+    store.putObject(object('b', 'Beta', { typeId: 'project' }))
+    store.putObject(object('c', 'Gamma', { typeId: 'project' }))
+    const job = (id: string, project: string, state: string, extra: Partial<ObjectRecord> = {}) =>
+      store.putObject(object(id, id, { typeId: 'job', props: { project: { kind: 'relation', value: [project] }, state: { kind: 'select', value: [state] } }, ...extra }))
+    job('a1', 'a', 'closed')
+    job('a2', 'a', 'open')
+    job('b1', 'b', 'closed')
+    job('b2', 'b', 'closed')
+    job('b3', 'b', 'open', { deletedAt: at })
+    job('t1', 'c', 'closed', { template: { name: 'Job template' } as ObjectRecord['template'] })
+    const sorted = querySpace(store, 's', { query: { typeIds: ['project'], sort: [{ field: 'progress', direction: 'desc' }] } }, at).map((o) => o.title)
+    expect(sorted).toEqual(['Beta', 'Alpha', 'Gamma'])
+    const done = querySpace(
+      store,
+      's',
+      { query: { typeIds: ['project'], filter: { kind: 'group', operator: 'and', items: [{ kind: 'filter', field: 'progress', operator: 'is', value: { kind: 'literal', value: 1 } }] } } },
+      at
+    ).map((o) => o.title)
+    expect(done).toEqual(['Beta'])
+    expect(store.referrers(['a', 'b'], ['project']).map((r) => `${r.toId}<${r.object.id}`).sort()).toEqual(['a<a1', 'a<a2', 'b<b1', 'b<b2'])
+    store.close()
+  })
+
   it('answers a query on when objects were made or changed from the objects around then, as from all of them', () => {
     const store = setUp()
     // Every 5 hours over 20 days, made and changed apart.
