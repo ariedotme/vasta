@@ -120,4 +120,5 @@ jobs:
 
             **Installing the desktop app**: it is not signed by Apple or Microsoft, so your system warns the first time. See [Installing](https://github.com/ariedotme/vasta/blob/main/docs/desktop.md#installing). The server image: `ghcr.io/ariedotme/vasta:${{ needs.version.outputs.version }}`.
           releaseDraft: false
-          uploadUpdaterJson: true
+          includeUpdaterJson: true
+          retryAttempts: 3
