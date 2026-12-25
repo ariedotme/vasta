@@ -1827,7 +1827,7 @@ export const ja: Messages = {
   'settings.server.noSharedSpace': '共有スペースなし',
   'settings.server.joinSpace': '「{name}」に参加',
   'settings.server.roleSelectTitle': '権限',
-  'settings.server.asContributor': 'コントリビューターとして',
+  'settings.server.asContributor': 'コントリビューターとして',
   'settings.server.asEditor': '編集者として',
   'settings.server.asOwner': 'オーナーとして',
   'settings.server.createInvite': '招待リンクを作成',
