@@ -122,6 +122,18 @@ describe('server API', () => {
     expect(store.getObject(object.id)).toMatchObject({ title: 'Trip to Rio', description: 'From the phone' })
   })
 
+  it('lists the objects whose relation points to these, for formulas', async () => {
+    const { app, store } = setup()
+    const page = store.getType(builtinTypeId('s', 'page'))!
+    store.putType({ ...page, id: 'project', system: undefined, name: 'Project', pluralName: 'Projects', properties: [] })
+    store.putType({ ...page, id: 'job', system: undefined, name: 'Job', pluralName: 'Jobs', properties: [{ id: 'project', kind: 'relation', name: 'Project', targetTypeIds: ['project'], multiple: false }] })
+    const project = (await (await app.request('/api/objects', json({ typeId: 'project', title: 'Launch' }))).json()) as ObjectRecord
+    await app.request('/api/objects', json({ typeId: 'job', title: 'Plan', props: { project: { kind: 'relation', value: [project.id] } } }))
+    await app.request('/api/objects', json({ typeId: 'job', title: 'Loose' }))
+    const found = (await (await app.request(`/api/referrers?ids=${project.id}&relations=project`)).json()) as { toId: string; via: string; object: ObjectSummary }[]
+    expect(found.map((r) => [r.toId, r.via, r.object.title])).toEqual([[project.id, 'project', 'Plan']])
+  })
+
   it('reports backlinks', async () => {
     const { app } = setup()
     const typeId = builtinTypeId('s', 'page')
