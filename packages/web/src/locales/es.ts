@@ -806,6 +806,7 @@ export const es: Messages = {
   'views.calendar.undatedHint': 'Arrastra uno a un día para darle esa fecha.',
   'views.calendar.showUndated': 'Mostrar los que no tienen fecha',
   'views.calendar.hideUndated': 'Ocultar los que no tienen fecha',
+  'views.calendar.dropToClear': 'Suelta aquí para quitar la fecha',
   'views.openIn': 'Abrir en',
   'views.openSameAs': 'Igual que {type} ({where})',
   'views.theType': 'el tipo',

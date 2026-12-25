@@ -806,6 +806,7 @@ export const ptBR: Messages = {
   'views.calendar.undatedHint': 'Arraste um para um dia para lhe dar essa data.',
   'views.calendar.showUndated': 'Mostrar os que não têm data',
   'views.calendar.hideUndated': 'Ocultar os que não têm data',
+  'views.calendar.dropToClear': 'Solte aqui para remover a data',
   'views.openIn': 'Abrir em',
   'views.openSameAs': 'Igual a {type} ({where})',
   'views.theType': 'o tipo',

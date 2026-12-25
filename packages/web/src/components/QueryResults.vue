@@ -98,6 +98,7 @@ defineExpose({ count: computed(() => results.value.length) })
         @board="emit('board', $event)"
         @calendar="emit('calendar', $event)"
         @moved="moved({ ...$event, preview: '' })"
+        @created="void load()"
         @menu="objectMenu"
       />
       <button v-if="limited && results.length > limit!" class="mt-2 text-xs text-ink-faint hover:text-ink" @click="showAll = true">

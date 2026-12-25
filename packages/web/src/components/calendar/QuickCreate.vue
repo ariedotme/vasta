@@ -3,9 +3,10 @@
 // property; the date goes into that property. Tasks use their due date. A calendar view passes its
 // types and the date it shows (`field`: a date property, or "date" for the object's own date).
 import { computed, onMounted, ref } from 'vue'
-import type { DateValue, Id, ObjectType } from '@vasta/core'
+import type { DateValue, Id, ObjectRecord, ObjectType } from '@vasta/core'
 import { createObject } from '../../lib/actions.ts'
 import { dateProperties, formatClock, formatDayShort, instantAt } from '../../lib/calendar.ts'
+import { quickCreateTargetField, quickCreateTypes } from '../../lib/calendar-view.ts'
 import { iconTextClasses } from '../../lib/colors.ts'
 import { propName, t, typeName } from '../../lib/i18n.ts'
 import { mod } from '../../lib/shortcuts.ts'
@@ -13,15 +14,13 @@ import { workspace } from '../../lib/state.ts'
 import AppIcon from '../AppIcon.vue'
 
 const props = defineProps<{ day: string; minutes?: number | undefined; title?: string; end?: string; typeIds?: Id[]; field?: string }>()
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ done: [created?: ObjectRecord] }>()
 
 const TYPE_KEY = 'vasta.calendar.createType'
 /** The date property the new object's date goes into, or "date" for its own date. */
-const targetField = (item: ObjectType) => (props.field === 'date' ? 'date' : props.field ? dateProperties(item).find((p) => p.id === props.field)?.id : dateProperties(item)[0]?.id)
+const targetField = (item: ObjectType) => quickCreateTargetField(item, props.field, !!props.typeIds?.length)
 const types = computed(() =>
-  workspace.types
-    .filter((item) => !item.deletedAt && (!props.typeIds?.length || props.typeIds.includes(item.id)) && !!targetField(item))
-    .sort((a, b) => (a.system === 'task' ? -1 : b.system === 'task' ? 1 : typeName(a).localeCompare(typeName(b))))
+  quickCreateTypes(workspace.types, props.typeIds, props.field).sort((a, b) => (a.system === 'task' ? -1 : b.system === 'task' ? 1 : typeName(a).localeCompare(typeName(b))))
 )
 let remembered = ''
 try {
@@ -55,8 +54,8 @@ async function create(open: boolean) {
   } catch {}
   try {
     const date = dateFor(target)
-    await createObject(target.id, field === 'date' ? { title: title.value.trim(), date } : { title: title.value.trim(), props: { [field]: { kind: 'date', value: date } } }, open)
-    emit('done')
+    const created = await createObject(target.id, field === 'date' ? { title: title.value.trim(), date } : { title: title.value.trim(), props: { [field]: { kind: 'date', value: date } } }, open)
+    emit('done', created)
   } catch (e) {
     error.value = (e as Error).message
   } finally {

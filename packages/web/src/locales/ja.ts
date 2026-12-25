@@ -806,6 +806,7 @@ export const ja: Messages = {
   'views.calendar.undatedHint': '日にドラッグすると、その日付が設定されます。',
   'views.calendar.showUndated': '日付のないものを表示',
   'views.calendar.hideUndated': '日付のないものを隠す',
+  'views.calendar.dropToClear': 'ここにドロップして日付を削除',
   'views.openIn': '開き方',
   'views.openSameAs': '{type}と同じ（{where}）',
   'views.theType': 'タイプの設定',

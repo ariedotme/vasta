@@ -5,19 +5,19 @@
 // makes a new object with that date; objects without the date wait in a side list, from which
 // they drag onto a day. Only the days shown are read (the calendar route), not every object.
 import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
-import type { CalendarEntry, CalendarSettings, DateValue, Id, ObjectSummary } from '@vasta/core'
+import type { CalendarEntry, CalendarSettings, DateValue, Id, ObjectRecord, ObjectSummary } from '@vasta/core'
 import { dayKey } from '../lib/actions.ts'
 import { api } from '../lib/api.ts'
 import { changeEntryTimes, clearEntryDate, instantAt, movedTimes, setObjectSchedule, stepAnchor, viewerTimeZone, viewTitle, visibleDays, type CalendarView } from '../lib/calendar.ts'
 import { ENTRY_DRAGGING, drag, pressScheduleItem, type DropTarget, type ScheduleDragItem } from '../lib/calendar-drag.ts'
 import { durationMinutesOf, scheduledDateForDrop } from '../lib/calendar-tasks.ts'
-import { calendarField, datePropertiesOf, entriesByDay, entriesOfView, hasOwnDate, isStampField, stampEntries, undatedObjects, type CalendarRange } from '../lib/calendar-view.ts'
+import { calendarField, datePropertiesOf, entriesByDay, entriesOfView, hasOwnDate, isStampField, quickCreateTypes, stampEntries, undatedObjects, type CalendarRange } from '../lib/calendar-view.ts'
 import { chip } from '../lib/colors.ts'
 import { onChange } from '../lib/events.ts'
 import { displayTitle } from '../lib/format.ts'
 import { propName, t } from '../lib/i18n.ts'
 import { typesOf } from '../lib/query.ts'
-import { lastError, primeFromObject, primeSummaries, typesById } from '../lib/state.ts'
+import { lastError, primeFromObject, primeSummaries, typesById, workspace } from '../lib/state.ts'
 import { objectColor } from '../lib/tags.ts'
 import { isPhone } from '../lib/viewport.ts'
 import AppIcon from './AppIcon.vue'
@@ -38,7 +38,11 @@ const props = defineProps<{
   /** Nothing changes from here (a whiteboard card, a page that cannot be edited). */
   readonly?: boolean
 }>()
-const emit = defineEmits<{ calendar: [calendar: CalendarSettings | undefined] }>()
+const emit = defineEmits<{
+  calendar: [calendar: CalendarSettings | undefined]
+  moved: [object: ObjectRecord]
+  created: [object: ObjectRecord]
+}>()
 
 const root = ref<HTMLElement | null>(null)
 const types = computed(() => typesOf(props.typeIds).length ? typesOf(props.typeIds) : [...new Set(props.objects.map((o) => o.typeId))].map((id) => typesById.value.get(id)).filter((type) => !!type))
@@ -55,12 +59,21 @@ const fieldChoices = computed(() => [
 const editable = computed(() => !props.readonly && !isStampField(field.value))
 
 function save(patch: Partial<CalendarSettings>) {
+  if (props.readonly) return
   const next: CalendarSettings = { ...props.calendar, ...patch }
   for (const key of Object.keys(next) as (keyof CalendarSettings)[]) if (next[key] === undefined) delete next[key]
   emit('calendar', Object.keys(next).length ? next : undefined)
 }
 
-const range = computed<CalendarRange>(() => props.calendar?.range ?? 'month')
+// Local range override: clicking a day in month view inspects its week without mutating the saved
+// view, and readonly views can toggle month/week locally without emitting calendar updates.
+const localRange = ref<CalendarRange | null>(null)
+watch(() => props.calendar?.range, () => (localRange.value = null))
+const range = computed<CalendarRange>(() => localRange.value ?? props.calendar?.range ?? 'month')
+function setRange(option: CalendarRange) {
+  localRange.value = props.readonly ? option : null
+  save({ range: option === 'month' ? undefined : option })
+}
 // A week of hour columns is too narrow on a phone: it shows three days.
 const view = computed<CalendarView>(() => (range.value === 'month' ? 'month' : isPhone.value ? 'three-days' : 'week'))
 const anchor = ref(dayKey())
@@ -69,13 +82,13 @@ const title = computed(() => viewTitle(view.value, days.value, anchor.value))
 const step = (delta: number) => (anchor.value = stepAnchor(view.value, anchor.value, delta))
 
 // Entries ------------------------------------------------------------------------------
+const spaceId = computed(() => props.objects[0]?.spaceId ?? typesById.value.get(props.objects[0]?.typeId ?? '')?.spaceId ?? types.value[0]?.spaceId ?? '')
 const loaded = ref<CalendarEntry[]>([])
 const loading = ref(false)
 let request = 0
 
 async function load() {
-  const spaceId = typesById.value.get(props.objects[0]?.typeId ?? '')?.spaceId ?? types.value[0]?.spaceId
-  if (isStampField(field.value) || !spaceId) {
+  if (isStampField(field.value) || !spaceId.value) {
     loaded.value = []
     return
   }
@@ -83,7 +96,7 @@ async function load() {
   const shown = days.value
   loading.value = true
   try {
-    const data = await api.calendar(spaceId, shown[0]!, shown.at(-1)!, viewerTimeZone())
+    const data = await api.calendar(spaceId.value, shown[0]!, shown.at(-1)!, viewerTimeZone())
     if (id !== request) return
     primeSummaries(data.objects)
     loaded.value = data.entries
@@ -93,7 +106,7 @@ async function load() {
     if (id === request) loading.value = false
   }
 }
-watch(() => `${field.value}:${days.value[0]}:${days.value.at(-1)}`, () => void load(), { immediate: true })
+watch(() => `${spaceId.value}:${field.value}:${days.value[0]}:${days.value.at(-1)}`, () => void load(), { immediate: true })
 
 // Dates changed anywhere (here, another page, another device) show without a reload.
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -121,17 +134,21 @@ const movable = (entry: CalendarEntry) => editable.value && (entry.kind === 'pro
 const resizable = (entry: CalendarEntry) => movable(entry) && !entry.allDay && entry.startDay === entry.endDay
 
 async function drop(entry: CalendarEntry, mode: 'move' | 'resize', target: DropTarget) {
+  let saved: ObjectRecord | undefined
   try {
     if (target.unschedule) {
-      if (!(await clearEntryDate(entry))) return
+      saved = await clearEntryDate(entry)
+      if (!saved) return
     } else {
       const times = mode === 'resize' ? { start: entry.start, end: instantAt(entry.startDay, target.minutes ?? 0) } : movedTimes(entry, target)
       if (times.start === entry.start && (times.end ?? '') === (entry.end ?? '') && !('resolution' in times && times.resolution)) return
-      if (!(await changeEntryTimes(entry, times))) return
+      saved = await changeEntryTimes(entry, times)
+      if (!saved) return
     }
   } catch (error) {
     lastError.value = (error as Error).message
   }
+  if (saved) emit('moved', saved)
   await load()
 }
 provide(ENTRY_DRAGGING, { movable, resizable, drop: (entry, mode, target) => void drop(entry, mode, target) })
@@ -150,6 +167,8 @@ function toggleUndated() {
   } catch {}
 }
 const showUndated = computed(() => undatedOpen.value && undated.value.length > 0 && !isPhone.value)
+const draggingEntry = computed(() => drag.active && drag.mode === 'move' && !!drag.entry && editable.value)
+const showUnscheduleBar = computed(() => draggingEntry.value && !showUndated.value)
 
 function scheduleItem(object: ObjectSummary): ScheduleDragItem {
   const type = typesById.value.get(object.typeId)
@@ -157,22 +176,25 @@ function scheduleItem(object: ObjectSummary): ScheduleDragItem {
     objectId: object.id,
     field: field.value,
     title: displayTitle(object, type),
-    color: type?.color,
+    color: objectColor(object, type),
     icon: object.icon ?? type?.icon,
     fallbackIcon: 'ph:cube',
     durationMinutes: durationMinutesOf(undefined),
   }
 }
 
-async function setDate(objectId: Id, value: DateValue) {
+async function setDate(objectId: Id, value: DateValue): Promise<ObjectRecord> {
   if (field.value !== 'date') return setObjectSchedule(objectId, field.value, value)
   const object = await api.object(objectId)
-  primeFromObject(await api.saveObject({ ...object, date: value }))
+  const saved = await api.saveObject({ ...object, date: value })
+  primeFromObject(saved)
+  return saved
 }
 
 function pressUndated(event: PointerEvent, object: ObjectSummary) {
   pressScheduleItem(event, scheduleItem(object), (item, target) => {
     void setDate(item.objectId, scheduledDateForDrop(undefined, target))
+      .then((saved) => emit('moved', saved))
       .catch((error) => (lastError.value = (error as Error).message))
       .then(load)
   })
@@ -191,7 +213,7 @@ const popoverOpen = computed({
     }
   },
 })
-const canCreate = computed(() => editable.value)
+const canCreate = computed(() => editable.value && quickCreateTypes(workspace.types, props.typeIds, field.value).length > 0)
 
 function createInMonth(day: string, element: HTMLElement) {
   if (canCreate.value) popover.value = { kind: 'create', day, anchor: element }
@@ -204,14 +226,20 @@ async function createAtTime(day: string, minutes: number | undefined) {
   if (element) popover.value = { kind: 'create', day, ...(minutes !== undefined ? { minutes } : {}), anchor: element }
 }
 const showDetails = (entry: CalendarEntry, element: HTMLElement) => (popover.value = { kind: 'details', entry, anchor: element })
-async function done() {
+async function onCreated(created?: ObjectRecord) {
   popoverOpen.value = false
+  if (created) emit('created', created)
+  await load()
+}
+async function onDetailsDone(saved?: ObjectRecord) {
+  popoverOpen.value = false
+  if (saved) emit('moved', saved)
   await load()
 }
 
 function openDay(day: string) {
   anchor.value = day
-  if (range.value === 'month') save({ range: 'week' })
+  if (range.value === 'month') localRange.value = 'week'
 }
 
 const control = 'rounded-md bg-hover px-1.5 py-1 text-sm outline-none'
@@ -245,8 +273,7 @@ const control = 'rounded-md bg-hover px-1.5 py-1 text-sm outline-none'
             :key="option"
             class="rounded-md px-2.5 py-0.5"
             :class="range === option ? 'bg-surface font-medium shadow-sm' : 'text-ink-soft hover:text-ink'"
-            :disabled="readonly"
-            @click="save({ range: option === 'month' ? undefined : option })"
+            @click="setRange(option)"
           >
             {{ t(option === 'month' ? 'calendar.view.month' : 'calendar.view.week') }}
           </button>
@@ -264,7 +291,7 @@ const control = 'rounded-md bg-hover px-1.5 py-1 text-sm outline-none'
       </div>
     </header>
 
-    <div class="flex h-[max(32rem,calc(100dvh-17rem))] min-h-0 overflow-hidden rounded-xl border border-line">
+    <div class="relative flex h-[max(32rem,calc(100dvh-17rem))] min-h-0 overflow-hidden rounded-xl border border-line">
       <div class="min-w-0 flex-1">
         <MonthGrid
           v-if="view === 'month'"
@@ -292,7 +319,13 @@ const control = 'rounded-md bg-hover px-1.5 py-1 text-sm outline-none'
           @details="showDetails"
         />
       </div>
-      <aside v-if="showUndated" class="flex w-60 shrink-0 flex-col border-l border-line" data-unschedule-drop data-calendar-undated>
+      <aside
+        v-if="showUndated"
+        class="flex w-60 shrink-0 flex-col border-l border-line transition-colors"
+        :class="draggingEntry && drag.target?.unschedule ? 'bg-accent/5 ring-2 ring-inset ring-accent/50' : ''"
+        data-unschedule-drop
+        data-calendar-undated
+      >
         <div class="border-b border-line px-3 py-2">
           <div class="text-xs font-medium uppercase tracking-wide text-ink-faint">{{ t('views.calendar.undated') }}</div>
           <p class="mt-0.5 text-xs text-ink-faint">{{ t('views.calendar.undatedHint') }}</p>
@@ -312,6 +345,16 @@ const control = 'rounded-md bg-hover px-1.5 py-1 text-sm outline-none'
           </ObjectLink>
         </div>
       </aside>
+      <div
+        v-if="showUnscheduleBar"
+        data-unschedule-drop
+        data-calendar-unschedule
+        class="absolute inset-x-3 bottom-3 z-20 flex items-center justify-center gap-1.5 rounded-xl border border-dashed px-3 py-2.5 text-xs shadow-lg shadow-black/10 backdrop-blur-sm transition-colors"
+        :class="drag.target?.unschedule ? 'border-accent bg-accent/15 font-medium text-accent' : 'border-line-strong bg-surface/95 text-ink-soft'"
+      >
+        <AppIcon fallback="ph:calendar-x" :size="14" />
+        <span>{{ t('views.calendar.dropToClear') }}</span>
+      </div>
     </div>
 
     <Teleport to="body">
@@ -327,8 +370,8 @@ const control = 'rounded-md bg-hover px-1.5 py-1 text-sm outline-none'
     </Teleport>
 
     <PopoverMenu v-model:open="popoverOpen" :anchor="popover?.anchor" :placement="view === 'month' ? 'bottom-start' : 'right-start'" width="19rem">
-      <QuickCreate v-if="popover?.kind === 'create'" :key="`${popover.day}:${popover.minutes}`" :day="popover.day" :minutes="popover.minutes" :type-ids="types.map((type) => type.id)" :field="field" @done="done" />
-      <OccurrenceDetails v-else-if="popover?.kind === 'details'" :key="popover.entry.key" :entry="popover.entry" @done="done" />
+      <QuickCreate v-if="popover?.kind === 'create'" :key="`${popover.day}:${popover.minutes}`" :day="popover.day" :minutes="popover.minutes" :type-ids="props.typeIds" :field="field" @done="onCreated" />
+      <OccurrenceDetails v-else-if="popover?.kind === 'details'" :key="popover.entry.key" :entry="popover.entry" @done="onDetailsDone" />
     </PopoverMenu>
   </div>
 </template>

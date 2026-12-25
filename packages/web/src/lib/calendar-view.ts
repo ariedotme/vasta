@@ -2,7 +2,7 @@
 // and the entries of the objects it shows. Dates of properties and objects' own dates come from
 // the calendar route (repeats expanded, visible range only); created and updated are instants
 // every object has, placed here.
-import type { CalendarEntry, CalendarSettings, DateValue, ObjectSummary, ObjectType, PropertyDef } from '@vasta/core'
+import type { CalendarEntry, CalendarSettings, DateValue, Id, ObjectSummary, ObjectType, PropertyDef, SystemTypeKey } from '@vasta/core'
 import { addDays } from '@vasta/core'
 
 export type CalendarRange = NonNullable<CalendarSettings['range']>
@@ -12,6 +12,35 @@ export type DateProperty = Extract<PropertyDef, { kind: 'date' }>
 export const STAMP_FIELDS = ['createdAt', 'updatedAt'] as const
 export type StampField = (typeof STAMP_FIELDS)[number]
 export const isStampField = (field: string): field is StampField => (STAMP_FIELDS as readonly string[]).includes(field)
+
+/** Built-in types that make sense to create on a calendar day when a query does not filter by type (`field === 'date'`). */
+const UNFILTERED_OWN_DATE_SYSTEMS = new Set<SystemTypeKey>(['date', 'page', 'task'])
+
+/**
+ * The date field QuickCreate writes for `type`: a date property id, or "date" for the object's
+ * own date. Daily notes are created per day (ensureDailyNote), never through QuickCreate; when a
+ * query has no type filter (`explicitTypeIds` is false) and uses `date`, non-calendar system types
+ * like Tag or Habit are left out.
+ */
+export function quickCreateTargetField(type: ObjectType, field?: string, explicitTypeIds = false): string | undefined {
+  if (type.deletedAt) return undefined
+  if (field === 'date') {
+    if (type.system === 'daily-note') return undefined
+    if (!explicitTypeIds && type.system && !UNFILTERED_OWN_DATE_SYSTEMS.has(type.system)) return undefined
+    return 'date'
+  }
+  if (field) {
+    if (isStampField(field)) return undefined
+    return datePropertiesOf([type]).find((p) => p.id === field)?.id
+  }
+  return datePropertiesOf([type])[0]?.id
+}
+
+/** Types QuickCreate can offer for a calendar (the Calendar page, a type's calendar view, or a query). */
+export function quickCreateTypes(allTypes: ObjectType[], typeIds?: Id[], field?: string): ObjectType[] {
+  const explicit = !!typeIds?.length
+  return allTypes.filter((item) => (!explicit || typeIds!.includes(item.id)) && !!quickCreateTargetField(item, field, explicit))
+}
 
 /** The date properties of the types shown, once each, in the types' order. */
 export function datePropertiesOf(types: ObjectType[]): DateProperty[] {

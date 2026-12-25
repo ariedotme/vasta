@@ -806,6 +806,7 @@ export const en = {
   'views.calendar.undatedHint': 'Drag one onto a day to give it that date.',
   'views.calendar.showUndated': 'Show those without a date',
   'views.calendar.hideUndated': 'Hide those without a date',
+  'views.calendar.dropToClear': 'Drop here to remove the date',
   'views.openIn': 'Open in',
   'views.openSameAs': 'Same as {type} ({where})',
   'views.theType': 'the type',

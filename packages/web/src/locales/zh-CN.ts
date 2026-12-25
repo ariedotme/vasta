@@ -806,6 +806,7 @@ export const zhCN: Messages = {
   'views.calendar.undatedHint': '拖到某一天即可设为该日期。',
   'views.calendar.showUndated': '显示无日期的项',
   'views.calendar.hideUndated': '隐藏无日期的项',
+  'views.calendar.dropToClear': '拖放到此处以移除日期',
   'views.openIn': '打开方式',
   'views.openSameAs': '与{type}一致（{where}）',
   'views.theType': '所属类型',

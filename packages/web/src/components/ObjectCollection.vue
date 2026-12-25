@@ -226,6 +226,8 @@ const cardGridClass = computed(() => {
     :calendar="calendar"
     :readonly="readonly"
     @calendar="emit('calendar', $event)"
+    @moved="emit('moved', $event)"
+    @created="emit('created', $event)"
   />
 
   <!-- Container queries: the same view sits in a full page or in a narrow document column. -->

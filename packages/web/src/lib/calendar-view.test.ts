@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarEntry, ObjectSummary, ObjectType } from '@vasta/core'
-import { calendarField, datePropertiesOf, entriesByDay, entriesOfView, stampEntries, undatedObjects } from './calendar-view.ts'
+import { calendarField, datePropertiesOf, entriesByDay, entriesOfView, quickCreateTargetField, quickCreateTypes, stampEntries, undatedObjects } from './calendar-view.ts'
 
 const ts = '2026-01-01T00:00:00.000Z'
 
@@ -84,5 +84,32 @@ describe('entriesByDay', () => {
     const long = entry('a', 'due', '2026-02-27', '2026-03-03')
     const map = entriesByDay([long], '2026-03-01', '2026-03-02')
     expect([...map.keys()]).toEqual(['2026-03-01', '2026-03-02'])
+  })
+})
+
+describe('quickCreateTypes', () => {
+  const task = type('task', [due], 'task')
+  const page = type('page', [], 'page')
+  const dateObj = type('date', [], 'date')
+  const event = type('event', [published])
+  const tag = type('tag', [], 'tag')
+  const habit = type('habit', [], 'habit')
+  const daily = type('daily', [], 'daily-note')
+  const all = [task, page, dateObj, event, tag, habit, daily]
+
+  it('excludes non-calendar system types when field is date and typeIds is empty', () => {
+    expect(quickCreateTypes(all, [], 'date').map((t) => t.id)).toEqual(['task', 'page', 'date', 'event'])
+    expect(quickCreateTypes(all, undefined, 'date').map((t) => t.id)).toEqual(['task', 'page', 'date', 'event'])
+  })
+
+  it('respects explicit typeIds for field date while still excluding daily notes', () => {
+    expect(quickCreateTypes(all, ['event', 'habit', 'daily'], 'date').map((t) => t.id)).toEqual(['event', 'habit'])
+  })
+
+  it('filters by date property when a property field is chosen and rejects stamp fields', () => {
+    expect(quickCreateTypes(all, [], 'due').map((t) => t.id)).toEqual(['task'])
+    expect(quickCreateTypes(all, [], 'published').map((t) => t.id)).toEqual(['event'])
+    expect(quickCreateTypes(all, [], 'createdAt')).toEqual([])
+    expect(quickCreateTargetField(task, 'updatedAt', true)).toBeUndefined()
   })
 })
