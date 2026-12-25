@@ -134,7 +134,8 @@ describe('contributors', () => {
 
   it('have a sync push refused change by change', async () => {
     const { store, intern, mine } = setup()
-    const hlc = `${new Date().toISOString()}-0000-device-intern`
+    // Strictly after setup()'s HLCs even when both run in the same millisecond.
+    const hlc = `${new Date(Date.now() + 1000).toISOString()}-0000-device-intern`
     // A text change as a device makes it: a Yjs update over the server's document.
     const yjsText = () => {
       const ydoc = store.loadText(mine.id)!
