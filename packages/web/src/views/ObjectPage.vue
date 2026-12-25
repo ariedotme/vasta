@@ -41,8 +41,8 @@ import { openRemoteText } from '../lib/remote-text.ts'
 import { PAGE_OBJECT_ID } from '../lib/page.ts'
 import { closePane, copyObjectLink } from '../lib/open.ts'
 import { clone } from '../lib/clone.ts'
-import { chip, iconTextClasses, swatchClasses } from '../lib/colors.ts'
-import { colorSource, tagAncestors, tagColor } from '../lib/tags.ts'
+import { chip, swatchClasses } from '../lib/colors.ts'
+import { colorSource, objectIconClass, tagAncestors, tagColor } from '../lib/tags.ts'
 import { displayTitle, formatDate, formatRelative } from '../lib/format.ts'
 import { propName, t, tc, typeName, typePluralName } from '../lib/i18n.ts'
 import { PROPERTY_KINDS, formulaValue, kindIcon, newPropertyDef } from '../lib/properties.ts'
@@ -838,10 +838,20 @@ async function startFrom(template: ObjectRecord) {
         :title="t('object.changeIcon')"
         @click="iconOpen = !iconOpen"
       >
-        <AppIcon :icon="object.icon" :size="40" :class="type?.color && object.icon.kind === 'icon' ? iconTextClasses[type.color] : ''" />
+        <AppIcon :icon="object.icon" :size="40" :class="object.icon.kind === 'icon' ? objectIconClass(object, type, '') : ''" />
       </button>
       <PopoverMenu v-model:open="iconOpen" :anchor="iconAnchor" width="auto">
-        <div class="p-2"><IconPicker :icon="object.icon" allow-remove @pick="setIcon" /></div>
+        <div class="p-2">
+          <IconPicker :icon="object.icon" allow-remove @pick="setIcon" />
+          <!-- The icon's color: the object's own, else its type's. Tags and habits set theirs in the Color row. -->
+          <div v-if="!isTagObject && !isHabit" class="mt-2 border-t border-line pt-2" data-icon-color>
+            <div class="mb-1.5 flex items-center justify-between text-xs text-ink-soft">
+              <span>{{ t('object.iconColor') }}</span>
+              <button class="rounded-md px-1.5 py-0.5 hover:bg-hover" :class="object.color ? '' : 'font-medium text-ink'" @click="setColor(undefined)">{{ t('object.typeColor') }}</button>
+            </div>
+            <ColorPicker :color="object.color" @pick="setColor" />
+          </div>
+        </div>
       </PopoverMenu>
 
       <div class="group/header flex min-h-7 flex-wrap items-center gap-1.5">

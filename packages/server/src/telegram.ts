@@ -14,7 +14,7 @@
 //                    (also sent by the t.me/<bot>?start=link-<code> deep link)
 //   /space <name>    in a group, or a forum topic of it: what members of that space send here is
 //                    captured into it (channels.ts keeps the links; /space alone says where it goes)
-import type { DocMark } from '@vasta/core'
+import { WriteRefused, type DocMark } from '@vasta/core'
 import type { NodeStore } from '@vasta/core/node'
 import { runAs } from './actor.ts'
 import { AccountError, type AccountService } from './accounts.ts'
@@ -399,7 +399,8 @@ export class TelegramBot {
     try {
       await (capture.actor ? runAs(capture.actor, () => this.route(message, capture)) : this.route(message, capture))
     } catch (error) {
-      if (!(error instanceof CaptureError)) throw error
+      // WriteRefused: the sender is a contributor of the space (contributors.ts).
+      if (!(error instanceof CaptureError || error instanceof WriteRefused)) throw error
       await this.reply(message, `Not saved: ${error.message}`)
     }
   }

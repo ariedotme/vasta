@@ -82,6 +82,7 @@ const CHANNEL_KEYS: Record<string, MessageKey> = {
   raycast: 'channel.raycast',
   browser: 'channel.browser',
   desktop: 'channel.desktop',
+  share: 'channel.share',
 }
 
 export const formatChannel = (channel: string) => (CHANNEL_KEYS[channel] ? t(CHANNEL_KEYS[channel]) : channel)

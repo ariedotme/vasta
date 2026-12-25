@@ -388,7 +388,8 @@ function linkedObject(text: string): Id | null {
   return null
 }
 function onDragOver(event: DragEvent) {
-  if (props.readonly || !event.dataTransfer?.types.includes('text/uri-list')) return
+  // A file from Finder also lists text/uri-list; it is not a link, so take neither it nor its cursor.
+  if (props.readonly || !event.dataTransfer?.types.includes('text/uri-list') || event.dataTransfer.types.includes('Files')) return
   event.preventDefault()
   event.dataTransfer.dropEffect = 'copy'
 }

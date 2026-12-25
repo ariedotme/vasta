@@ -198,6 +198,7 @@ describe('accounts', () => {
     expect((await her.request('/api/types', { method: 'POST', body: JSON.stringify({ spaceId: 'old', name: 'Mine' }) })).status).toBe(400)
     expect((await her.request('/api/spaces/old/daily-notes/2026-10-18', { method: 'POST' })).status).toBe(404)
     expect(await (await her.request(`/api/objects?ids=${secret.id}`)).json()).toEqual([])
+    expect(await (await her.request(`/api/referrers?ids=${secret.id}&relations=any`)).json()).toEqual([])
     expect(store.getObject(secret.id)!.title).toBe('Secret diary')
 
     // Her own objects cannot move to a type of another space either.

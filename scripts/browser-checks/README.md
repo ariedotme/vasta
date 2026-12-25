@@ -16,6 +16,7 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node device.mjs; node update.mjs
     node page-width.mjs [chromium|webkit]   # Vite on 5183 only: Appearance choice, persistence, object/daily-note widths, columns, phones and panes (MODE=json too; SETTINGS=0 skips the headless WebKit Settings hang)
     node phone-keyboard.mjs [chromium|webkit] [base]   # a note on a phone with the keyboard up (faked by shrinking visualViewport): a short note's and a long note's line being typed stay above it; the room made for it goes with it
+    node phone-sheets.mjs [chromium|webkit] [base]   # phone menus are a bottom sheet (grab handle, 44px rows, dimmed page): a tap on the dimmed area, a pull on the handle and Back close it and touch nothing under it; a long-press menu's submenu slides in with a Back row; desktop width and a narrow window with a mouse keep the pop-ups (ALL=1: go on after a failure; SHOTS=<dir>: screenshots)
     node desktop.mjs [base]      # Settings › This device: download links, the desktop app's version and shortcut
     node firstsync.mjs [chromium|webkit]   # LAST_OBJECT=<id>: also open it offline
     node refused.mjs             # a refused change: toast, Settings list, dismiss (PHONE=1, SHOTS=<dir>)
@@ -27,11 +28,14 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node quotes.mjs [chromium|webkit] [base]   # save a passage as a quote, open it from the highlight, delete it (MODE=json too)
     node handover.mjs [base]     # a second tab takes the replica over when the first closes
     node mail-links.mjs [base]   # link types: an Apple Mail message: link pasted into a captured item stays a link, is saved and shows in the Inbox, a bare message://… pasted is one link, Re:meeting typed stays text, a javascript: link (pasted or in a URL property) does not become a link (MODE=json too)
+    node file-drop.mjs [base]   # a file on the text embeds there; below the text and in the gutter it embeds at the end; an empty note becomes the file; the sidebar does not embed and stays on the note. On 5183, Settings refuses a file drag while the editor module is blocked
     node palette.mjs [chromium|webkit] [base]   # ⌘K: typing after an arrow pick puts the highlight back on the first row (Enter acts on it); Esc on suggestions leaves the line highlighted; a suggestion picked stays picked when a slow search lands, and a new list that lands late starts on its first row (MODE=json); reopening starts on the first row
     node typelink.mjs [chromium|webkit] [base]   # a /t/ link to a type of another space opens that space (page load and in-app); a missing, trashed or unshared type stays not found; MODE=json also: no "not found" while a slow lookup runs, and leaving before it ends does not switch spaces
     node capture.mjs [base]      # /Type in quick capture (embedded in today's note), a relation's values, ⌘K, the panel's bridge (MODE=json too)
+    node share-target.mjs [base] # Android PWA share target (needs built app on 5184 for the service worker): manifest share_target, multipart POST /share → 303 redirect → /share preview → captured into today's note with channel "share"
     node toggles.mjs [base]      # Tab nests under the line above (a toggle), ⇧Tab takes it out, /Toggle on a written line (MODE=json too)
     node todo.mjs [chromium|webkit] [base]   # to-do checkboxes sit level with their item's first line (one line, wrapped, nested)
+    node icon-color.mjs [chromium|webkit] [base]   # an object's own icon color, picked next to the icon picker: the page, the type's list and ⌘K show it; Type's color takes it away
     node blockrefs.mjs [base]    # @Title#… mentions a block, @@ embeds one read-only; it follows edits; links open the block (MODE=json too)
     node channels.mjs [base]     # Settings › Capture channels and Telegram's chats (the bot's state faked)
     node inbox.mjs [base]        # Settings › Inbox: the word for reviewed items, fading, in the inbox and the daily note
@@ -48,6 +52,7 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node viewpin.mjs [chromium|webkit] [base]  # a view pinned in the sidebar from Tasks' … menu or by dragging its tab: its row opens the view and is the raised one, another view drops the link, deleting the view removes the row; Tasks pinned shows in its section; only a picked view is remembered; a link to a deleted view opens the first one; deleting a type drops its views' pins, and Home opens something that exists
     node people.mjs [chromium|webkit] [base]   # a shared space: Assignee picked on a task, "Edited … by", Mine, a filter on Me, a board by assignee, assignee: in ⌘K, comments, the bell, activity (needs a second account: see the script; MODE=json too)
     node invites.mjs [base]      # Settings › Server accounts makes an invite link; someone new joins with it, once (seed data: tester is the first account)
+    node oidc.mjs [chromium|webkit] [base]   # Settings › Single Sign-On against a stand-in identity provider the script runs itself (start the test env with the OIDC_* settings named in its header; build the web app, base 5184): the login button below the form, a refused sign-in, connecting with the password, signing in, another person's session ended, Disconnect, a password change disconnecting it, phone width (SHOTS=<dir>)
     node scale.mjs [base]        # times on a big space (pnpm load-test 50000 --keep): first login, full replica, a big type page, Today, ⌘K, reload
     node panel.mjs               # the desktop capture panel page with the app faked: list, pick, Esc, growing (no server)
     MODE=json node views.mjs     # the same with the replica turned off (HTTP mode)

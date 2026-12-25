@@ -64,7 +64,7 @@ describe('MCP endpoint', () => {
     const { store, app, call } = await setup()
     const ana = asUser(app, store, { username: 'ana', spaces: ['s'] })
     store.putUser({ ...store.getUser(ana.user.id)!, name: 'Ana Lima' })
-    const types = await call('list_types')
+    const types = await call('list_types', { full: true })
     expect(types.find((t: { name: string }) => t.name === 'Task').properties.find((p: { name: string }) => p.name === 'Assignee')).toEqual({ id: 'assignee', name: 'Assignee', kind: 'person', multiple: false })
     const forAna = await call('create_object', { type: 'Task', title: 'Water the plants', properties: { Assignee: 'ana' } })
     await call('create_object', { type: 'Task', title: 'Pay the bills', properties: { Assignee: 'me' } })
@@ -92,9 +92,29 @@ describe('MCP endpoint', () => {
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual(['add_comment', 'capture', 'create_object', 'create_type', 'delete_food_entry', 'edit_board', 'get_board', 'get_daily_note', 'get_object', 'list_habits', 'list_inbox', 'list_spaces', 'list_templates', 'list_types', 'log_food', 'log_habit', 'nutrition_day', 'query', 'recall', 'restore_object', 'save_food', 'search', 'set_agent_context', 'set_pinned', 'trash_object', 'update_object', 'update_type', 'write_daily_note'])
     expect(await call('list_spaces')).toEqual([{ id: 's', name: 'Notes', default: true }])
-    const types = await call('list_types')
+    const types = await call('list_types', { full: true })
     expect(types.find((t: { name: string }) => t.name === 'Book').properties.find((p: { name: string }) => p.name === 'Genre')).toEqual({ id: 'genre', name: 'Genre', kind: 'select', multiple: false, options: ['Sci-fi'] })
     await expect(call('list_types', { space: 'Not mine' })).rejects.toThrow('unknown space')
+  })
+
+  it('lists types with their properties by name, and in full for one type or when asked', async () => {
+    const { store, call, client } = await setup()
+    const book = store.listTypes('s').find((t) => t.name === 'Book')!
+    store.putType({ ...book, description: 'One per edition.', properties: book.properties.map((p) => (p.id === 'author' ? { ...p, required: true } : p)) })
+    const brief = await call('list_types')
+    expect(brief.length).toBeGreaterThan(1)
+    expect(brief.find((t: { id: string }) => t.id === 'book')).toEqual({ id: 'book', name: 'Book', plural: 'Books', description: 'One per edition.', objects: 0, properties: ['Notes', 'Author', 'Rating', 'Genre', 'Started'], required: ['Author'] })
+    const full = await call('list_types', { full: true })
+    expect(full.map((t: { id: string }) => t.id)).toEqual(brief.map((t: { id: string }) => t.id))
+    const one = await call('list_types', { type: 'books' })
+    expect(one).toEqual([full.find((t: { id: string }) => t.id === 'book')])
+    expect(one[0].properties).toContainEqual({ id: 'genre', name: 'Genre', kind: 'select', multiple: false, options: ['Sci-fi'] })
+    expect(await call('list_types', { type: 'book' })).toEqual(one)
+    expect((await call('list_types', { type: 'Book', full: false }))[0].properties).toContain('Genre')
+    await expect(call('list_types', { type: 'Movie' })).rejects.toThrow('unknown type "Movie"')
+    // Answers come without indentation.
+    const raw = (await client.callTool({ name: 'list_types', arguments: {} })) as { content: { text: string }[] }
+    expect(raw.content[0]!.text).toBe(JSON.stringify(brief))
   })
 
   it('creates and reads objects with properties and Markdown text', async () => {
@@ -120,7 +140,7 @@ describe('MCP endpoint', () => {
     const book = store.getType(store.getObject(created.id)!.typeId)!
     store.putType({ ...book, properties: book.properties.map((p) => (p.id === 'author' && p.kind === 'relation' ? { ...p, reverseName: 'Wrote' } : p)) })
     expect((await call('get_object', { id: author.id })).backlinks).toEqual([{ id: created.id, title: 'Dune', kind: 'relation', as: 'Wrote' }])
-    expect((await call('list_types', {})).find((t: { name: string }) => t.name === 'Book').properties.find((p: { id: string }) => p.id === 'author')).toMatchObject({ reverseName: 'Wrote' })
+    expect((await call('list_types', { full: true })).find((t: { name: string }) => t.name === 'Book').properties.find((p: { id: string }) => p.id === 'author')).toMatchObject({ reverseName: 'Wrote' })
     expect(store.getObject(created.id)!.content.body!.content[0]).toMatchObject({ type: 'heading', attrs: { level: 1 } })
     expect(events.filter((e) => e.kind === 'object').map((e) => (e as { id: string }).id)).toEqual(expect.arrayContaining([created.id, author.id]))
     expect((await call('search', { query: 'spice' })).map((o: { id: string }) => o.id)).toEqual([created.id])
@@ -139,7 +159,7 @@ describe('MCP endpoint', () => {
     expect(changed).toMatchObject({ title: 'New', properties: { Genre: 'Fantasy' }, text: { Notes: 'all new' } })
     expect(changed.properties.Rating).toBeUndefined()
     // A new option was added to the type, as the app and the captures do.
-    expect((await call('list_types')).find((t: { name: string }) => t.name === 'Book').properties.find((p: { name: string }) => p.name === 'Genre').options).toEqual(['Sci-fi', 'Fantasy'])
+    expect((await call('list_types', { full: true })).find((t: { name: string }) => t.name === 'Book').properties.find((p: { name: string }) => p.name === 'Genre').options).toEqual(['Sci-fi', 'Fantasy'])
     await expect(call('update_object', { id: 'nope' })).rejects.toThrow('no object nope')
   })
 
@@ -157,7 +177,7 @@ describe('MCP endpoint', () => {
     const dune = await call('create_object', { type: 'Book', title: 'Dune', properties: { rating: 5, author: 'Frank Herbert' } })
     await call('create_object', { type: 'Book', title: 'Emma', properties: { rating: 3 } })
     expect(dune.properties).toMatchObject({ Score: 10, By: 'by Frank Herbert' })
-    const types = await call('list_types')
+    const types = await call('list_types', { full: true })
     expect(types.find((t: { name: string }) => t.name === 'Book').properties.find((p: { name: string }) => p.name === 'Score')).toEqual({ id: 'score', name: 'Score', kind: 'formula', formula: '{Rating} * 2' })
     const titles = async (args: Record<string, unknown>) => (await call('query', { types: ['Book'], ...args })).objects.map((o: { title: string }) => o.title)
     expect(await titles({ where: [{ field: 'Score', operator: 'gt', value: 6 }] })).toEqual(['Dune'])
@@ -404,11 +424,70 @@ describe('MCP endpoint', () => {
     const fresh = await connect((asUser(app, store, { username: 'later', spaces: ['s'] })).secret)
     expect(fresh.getInstructions()).toMatch(/## Notes \(the default space\)\nSave quotes as Echo\./)
     const recall = await call('recall', { topic: 'spice' })
-    expect(recall).toMatchObject({ space: 'Notes', instructions: 'Save quotes as Echo.', context: [{ id: about.id, title: 'About me', text: 'I read sci-fi in Portuguese.' }], related: [{ title: 'Dune' }] })
+    expect(recall).toMatchObject({ space: 'Notes', instructions: 'Save quotes as Echo.', context: [{ id: about.id, title: 'About me', preview: 'I read sci-fi in Portuguese.' }], related: [{ title: 'Dune' }] })
     expect((await call('get_object', { id: about.id })).agentContext).toBe(true)
     // Settings sent again keep the context unless they name it.
     await owner.request('/api/spaces/s/agents', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ instructions: '' }) })
     expect(store.getSpace('s')!.agents).toEqual({ context: [about.id] })
+  })
+
+  it('recalls context objects as previews with a topic, and whole without one or when asked', async () => {
+    const { call } = await setup()
+    const long = `**Goals** for the year. ${'Read more books. '.repeat(400)}`
+    const about = await call('create_object', { type: 'Page', title: 'About me', markdown: long, tags: ['me'] })
+    await call('set_agent_context', { id: about.id, on: true })
+    const brief = await call('recall', { topic: 'books' })
+    expect(Object.keys(brief)).toEqual(['space', 'related', 'context'])
+    expect(brief.context).toEqual([{ id: about.id, title: 'About me', type: 'Page', url: about.url, preview: expect.stringMatching(/^Goals for the year\. Read more/) }])
+    expect(brief.context[0].preview.length).toBeLessThanOrEqual(280)
+    // The context object matches the topic too, but is not repeated.
+    expect(brief.related).toEqual([])
+
+    const whole = { id: about.id, tags: ['me'], text: `${long.slice(0, 4000)}… (get_object has the rest)` }
+    const plain = await call('recall')
+    expect(plain).toMatchObject({ context: [whole] })
+    expect(plain.related).toBeUndefined()
+    expect(await call('recall', { topic: '  ' })).toEqual(plain)
+    expect(await call('recall', { topic: 'books', full: true })).toMatchObject({ context: [whole], related: [] })
+    expect((await call('recall', { full: false })).context).toEqual(brief.context)
+  })
+
+  it('recalls what has only some of a topic’s words, after what has them all', async () => {
+    const { store, call, app } = await setup()
+    const page = (title: string, markdown: string, more = {}) => call('create_object', { type: 'Page', title, markdown, ...more })
+    await page('Week menu', 'Nutrição, dieta e proteína em cada refeição.')
+    await page('Nutrição', 'Comer melhor.')
+    await page('Shopping', 'Whey protein, proteína de soja para a dieta.')
+    await page('Trip', 'Mala de mão e passagens, de trem.')
+    await page('Aim', 'The air in the mountains.')
+    // Words are rare or common by how many notes have them, so there are some others.
+    for (let i = 0; i < 20; i++) await page(`Note ${i}`, 'Nothing to see here.')
+    const secret = await page('Dieta secreta', 'Nutrição, dieta e proteína.', { tags: ['private'] })
+    const titles = async (args: Record<string, unknown>) => (await call('recall', args)).related.map((o: { title: string }) => o.title)
+
+    expect(await titles({ topic: 'nutrição dieta proteína' })).toContain('Dieta secreta')
+    const tag = store.listObjects(store.listTypes('s').find((t) => t.system === 'tag')!.id).find((t) => t.title === 'private')!
+    const owner = asUser(app, store, { username: 'owner', spaces: ['s'] })
+    await owner.request('/api/spaces/s/agents', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hiddenTagIds: [tag.id] }) })
+
+    // The one with every word first, then those with some, a title counting more; nothing twice or hidden.
+    expect(await titles({ topic: 'nutrição dieta proteína' })).toEqual(['Week menu', 'Nutrição', 'Shopping'])
+    expect(await titles({ topic: 'nutrição dieta proteína', limit: 2 })).toEqual(['Week menu', 'Nutrição'])
+    expect(await titles({ topic: 'nutrição dieta metas proteína' })).toHaveLength(3)
+    // A chance match, far below the best one, is left out.
+    await page('Sobrancelha: design', 'Design de sobrancelha em casa: sobrancelha, pinça e design.')
+    await page('Furniture', `${'Wood and nails. '.repeat(40)} A design.`)
+    expect(await titles({ topic: 'sobrancelha design curso' })).toEqual(['Sobrancelha: design'])
+    // A hidden object marked as context stays hidden too.
+    store.putSpace({ ...store.getSpace('s')!, agents: { ...store.getSpace('s')!.agents, context: [secret.id] } })
+    expect((await call('recall', { topic: 'dieta' })).context).toEqual([])
+    expect((await call('recall')).context).toEqual([])
+    // Common words match nothing by themselves, and short ones only whole ("ai" is not "air").
+    expect(await titles({ topic: 'plano de e the dentista' })).toEqual([])
+    expect(await titles({ topic: 'ai dentista' })).toEqual([])
+    expect(await titles({ topic: 'air dentista' })).toEqual(['Aim'])
+    // search still asks for every word.
+    expect(await call('search', { query: 'nutrição dieta metas proteína' })).toEqual([])
   })
 
   it('records the agent behind each write, and queries find what agents wrote', async () => {
@@ -476,7 +555,7 @@ describe('MCP endpoint', () => {
     const owner = asUser(app, store, { username: 'owner', spaces: ['s'] })
     await owner.request(`/api/types/${book.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...book, description: 'Always with a cover.', properties: book.properties.map((p) => (p.id === 'author' ? { ...p, required: true } : p)), rules: { cover: true, tags: true, nope: true } }) })
     expect(store.getType(book.id)!.rules).toEqual({ cover: true, tags: true })
-    const types = await call('list_types')
+    const types = await call('list_types', { full: true })
     expect(types.find((t: { name: string }) => t.name === 'Book')).toMatchObject({ description: 'Always with a cover.', rules: { cover: true, tags: true } })
     expect(types.find((t: { name: string }) => t.name === 'Book').properties.find((p: { name: string }) => p.name === 'Author')).toMatchObject({ required: true })
     await expect(call('create_object', { type: 'Book', title: 'Dune' })).rejects.toThrow('Book rules: Author is required; a cover is required; at least one tag is required')

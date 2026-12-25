@@ -2,7 +2,7 @@
 // it runs, and by the server over HTTP otherwise. What only the server can do (fetch a page, store
 // a file, delete for good, members, subscriptions) always goes to it, with the replica synced
 // before and after.
-import type { ActivityEntry, AgentSettings, ApiToken, FlowMetrics, Backlink, CalendarEntry, CalendarSource, ColorName, DocNode, FoodEntry, FoodLineAnswer, Icon, Id, InboxPreferences, Invite, LogFoodInput, NutritionSettings, ObjectRecord, ObjectSummary, ObjectType, QueryDef, Space, SpaceRole, TokenScope, User } from '@vasta/core'
+import type { ActivityEntry, AgentSettings, ApiToken, FlowMetrics, Backlink, CalendarEntry, CalendarSource, ColorName, DocNode, FoodEntry, FoodLineAnswer, Icon, Id, InboxPreferences, Invite, LogFoodInput, NutritionSettings, ObjectRecord, ObjectSummary, ObjectType, QueryDef, Referrer, Space, SpaceRole, TokenScope, User } from '@vasta/core'
 import { SYNC_PROTOCOL, dayIn, type CaptureDestinations } from '@vasta/core'
 import type { OccurrenceEdit } from '@vasta/core/calendar'
 import type { CaptureAnswer } from '@vasta/core/client'
@@ -300,6 +300,19 @@ export interface ProfileInput {
   home?: { spaceId: Id; objectId: Id | null }
 }
 
+/** Sign-in through an identity provider (server/src/oidc.ts); only `enabled` is there when the server has none. */
+export type OidcStatus =
+  | { enabled: false }
+  | {
+      enabled: true
+      displayName: string
+      loginUrl: string
+      publicUrl: string
+      linked: boolean
+      /** How the signed-in person is connected: the provider's name for them (display only, may be empty) and since when. */
+      identity: { label: string; connectedAt: string } | null
+    }
+
 export const authApi = {
   /**
    * The logged-in user, or null; `noUsers` tells that no account exists yet. `replica` is false
@@ -313,6 +326,12 @@ export const authApi = {
     return { user: (await response.json()) as User, replica }
   },
   login: (username: string, password: string) => request<User>('POST', '/api/auth/login', { username, password }),
+  /** Whether the server has an identity provider to sign in with, and whether the signed-in person has connected their account to it. */
+  oidcStatus: () => request<OidcStatus>('GET', '/api/auth/oidc/status'),
+  /** Start connecting the signed-in person's account to the provider: the address to go to there. */
+  oidcLink: (password: string) => request<{ url: string }>('POST', '/api/auth/oidc/link', { password }),
+  /** Disconnect the signed-in person's account from the provider. */
+  oidcUnlink: () => request<void>('DELETE', '/api/auth/oidc/link'),
   /** The first account on a server that has none, with the setup code from the server's log. */
   setup: (data: { code: string; username: string; name: string; password: string; timeZone: string }) => request<User>('POST', '/api/auth/setup', data),
   /** What an invite link is (without logging in); fails when it is not valid any more. */
@@ -324,7 +343,8 @@ export const authApi = {
   createInvite: (spaceId?: Id, role?: SpaceRole) => request<{ invite: Invite; code: string }>('POST', '/api/auth/invites', { ...(spaceId ? { spaceId, role } : {}) }),
   revokeInvite: (id: Id) => request<void>('DELETE', `/api/auth/invites/${id}`),
   logout: () => request<void>('POST', '/api/auth/logout'),
-  changePassword: (current: string, password: string) => request<void>('PUT', '/api/auth/password', { current, password }),
+  /** `oidcDisconnected`: the change also disconnected single sign-on (nothing is sent otherwise). */
+  changePassword: (current: string, password: string) => request<{ oidcDisconnected?: boolean } | undefined>('PUT', '/api/auth/password', { current, password }),
   updateProfile: (changes: ProfileInput) => request<User>('PUT', '/api/auth/me', changes),
   /** `bot` is the bot's username, absent when the server runs no bot. */
   telegram: () => request<{ linked: boolean; bot?: string }>('GET', '/api/auth/telegram'),
@@ -457,6 +477,9 @@ const http = {
   summaries: (ids: Id[]) => request<ObjectSummary[]>('GET', `/api/objects?ids=${ids.map(encodeURIComponent).join(',')}`),
   object: (id: Id) => request<ObjectRecord>('GET', `/api/objects/${id}`),
   backlinks: (id: Id) => request<Backlink[]>('GET', `/api/objects/${id}/backlinks`),
+  /** Objects whose relations `relations` point to these ids (formulas reading the other side of a relation). */
+  referrers: (ids: Id[], relations: Id[]) =>
+    request<Referrer[]>('GET', `/api/referrers?ids=${ids.map(encodeURIComponent).join(',')}&relations=${relations.map(encodeURIComponent).join(',')}`),
   /** The id of the block at `path` in a field of the object's text, given one when it has none (core's blocks.ts). */
   blockId: async (objectId: Id, field: Id, path: number[]) => (await request<{ id: string }>('POST', `/api/objects/${objectId}/block-ids`, { field, path })).id,
   /** With `line`, the title and properties are read from it, e.g. `Dune author:"Frank Herbert"` (core's capture-line.ts). */
@@ -478,7 +501,9 @@ const http = {
   /** Which of these media files (by key) the server lacks. */
   missingMedia: (keys: string[]) => request<{ missing: string[] }>('POST', '/api/import/media', { keys }),
   /** Store a media file under its key ("<sha256>.<extension>"). */
-  putMedia: (key: string, data: Uint8Array) => request<void>('PUT', `/api/import/media/${key}`, new Blob([data as Uint8Array<ArrayBuffer>])),
+  /** `spaceId`: the space the file is for, so a contributor there is refused before it is stored. */
+  putMedia: (key: string, data: Uint8Array, spaceId?: Id) =>
+    request<void>('PUT', `/api/import/media/${key}${spaceId ? `?space=${encodeURIComponent(spaceId)}` : ''}`, new Blob([data as Uint8Array<ArrayBuffer>])),
   /** Import a Capacities export's space folder into a space (lib/capacities-import.ts). */
   importCapacities: (spaceId: Id, body: { markdown: Record<string, string>; media: Record<string, { key: string; name: string; sizeBytes: number; mimeType?: string }> }) =>
     request<CapacitiesImportReport>('POST', `/api/spaces/${spaceId}/import/capacities`, body),
@@ -527,6 +552,14 @@ const http = {
    */
   capture: (spaceId: Id, text: string, channel: string, _day: string, typeId?: Id, answers?: Record<string, string>, destinations?: CaptureDestinations) =>
     request<CaptureAnswer>('POST', `/api/spaces/${spaceId}/captures`, { text, channel, typeId, answers, destinations }),
+  /** Capture a file into today's note of the space (embedded as an image/PDF/audio/video/file object). */
+  captureFile: (spaceId: Id, file: File, channel: string, caption?: string) => {
+    const form = new FormData()
+    form.set('file', file)
+    form.set('channel', channel)
+    if (caption?.trim()) form.set('caption', caption)
+    return request<CaptureAnswer>('POST', `/api/spaces/${spaceId}/captures/file`, form)
+  },
   /** Spaces in the trash that the user owned. */
   deletedSpaces: () => request<(Space & { deletedAt: string })[]>('GET', '/api/deleted-spaces'),
   restoreSpace: (id: Id) => request<Space>('POST', `/api/deleted-spaces/${id}/restore`),
@@ -632,6 +665,7 @@ const local: Partial<Api> = {
   summaries: (ids) => callStore('getObjectSummaries', ids),
   object: pullingIfMissing((id) => callStore('requireObject', id)),
   backlinks: (id) => callStore('backlinks', id),
+  referrers: (ids, relations) => callStore('referrers', ids, relations),
   blockId: async (objectId, field, path) => {
     const id = await callStore('ensureBlockId', objectId, field, path, now())
     if (!id) throw new Error(t('errors.blockGone'))
@@ -680,6 +714,7 @@ const local: Partial<Api> = {
   refreshWeblink: viaServer(http.refreshWeblink),
   saveReadable: viaServer(http.saveReadable),
   uploadFile: viaServer(http.uploadFile),
+  captureFile: viaServer(http.captureFile),
   importCapacities: viaServer(http.importCapacities),
   deleteObjectForever: viaServer(http.deleteObjectForever),
   deleteTypeForever: viaServer(http.deleteTypeForever),

@@ -282,7 +282,10 @@ function linkedId(data: DataTransfer): Id | null {
   return null
 }
 
-const carriesItem = (event: DragEvent) => dragged?.kind === 'item' || (!dragged && !!event.dataTransfer?.types.includes('text/uri-list'))
+const carriesItem = (event: DragEvent) =>
+  dragged?.kind === 'item' ||
+  // A file from Finder also lists text/uri-list. That is not a link to pin, and accepting it paints the copy cursor.
+  (!dragged && !!event.dataTransfer?.types.includes('text/uri-list') && !event.dataTransfer.types.includes('Files'))
 
 function setEffect(event: DragEvent) {
   event.dataTransfer!.dropEffect = dragged?.kind === 'item' && dragged.from && !event.altKey ? 'move' : 'copy'

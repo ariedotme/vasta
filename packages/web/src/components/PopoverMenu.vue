@@ -1,12 +1,19 @@
 <script setup lang="ts">
-// Floating panel anchored to an element. Closes on outside click or Escape.
+// Floating panel anchored to an element. Closes on outside click or Escape. On a phone (narrow
+// and touch: `isTouchPhone`) it is a sheet from the bottom instead (BottomSheet), so every menu and
+// picker built on this is in reach of the thumb: the one place that decides it.
 import { autoUpdate, computePosition, flip, offset, shift, type Placement } from '@floating-ui/dom'
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { closesOnBack } from '../lib/back.ts'
+import { t } from '../lib/i18n.ts'
+import { isTouchPhone } from '../lib/viewport.ts'
+import BottomSheet from './BottomSheet.vue'
 
 const props = defineProps<{ anchor: HTMLElement | null | undefined; placement?: Placement; width?: string }>()
 const open = defineModel<boolean>('open', { required: true })
-closesOnBack(open, () => (open.value = false))
+const sheet = computed(() => isTouchPhone.value)
+// A sheet registers for Back itself.
+closesOnBack(() => open.value && !sheet.value, () => (open.value = false))
 const panel = ref<HTMLElement | null>(null)
 let stop: (() => void) | undefined
 
@@ -32,16 +39,15 @@ function onKey(event: KeyboardEvent) {
   open.value = false
 }
 
+// The floating panel listens for a click outside and Escape; a sheet does both itself.
 watch(
-  open,
-  async (value) => {
+  [open, sheet],
+  async ([value, asSheet]) => {
     stop?.()
     stop = undefined
-    if (!value) {
-      document.removeEventListener('pointerdown', onPointerDown, true)
-      document.removeEventListener('keydown', onKey)
-      return
-    }
+    document.removeEventListener('pointerdown', onPointerDown, true)
+    document.removeEventListener('keydown', onKey)
+    if (!value || asSheet) return
     await nextTick()
     if (props.anchor && panel.value) stop = autoUpdate(props.anchor, panel.value, position)
     document.addEventListener('pointerdown', onPointerDown, true)
@@ -58,9 +64,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
+  <BottomSheet v-if="open && sheet" :label="t('common.menu')" @close="open = false">
+    <slot />
+  </BottomSheet>
+  <Teleport v-else-if="open" to="body">
     <div
-      v-if="open"
       ref="panel"
       data-overlay
       class="fixed left-0 top-0 z-50 max-h-[70vh] overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-xl shadow-black/10"

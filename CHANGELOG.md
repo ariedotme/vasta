@@ -18,6 +18,65 @@ GitHub release page.
   the links under each chat, to rename or remove. Private chats keep going to your capture space,
   and the bot's replies stay in the topic. ([#111](https://github.com/ariedotme/vasta/pull/111),
   @lugopt)
+- **Share to Vasta from Android** ([#26](https://github.com/ariedotme/vasta/issues/26)). Installing
+  Vasta as a web app on Android now adds it to the system share sheet for links, text and files,
+  opening a capture screen to review, pick a space and save them into today's note. (iOS Safari
+  still uses the Shortcuts recipe in Settings › Capture tokens.)
+  ([#117](https://github.com/ariedotme/vasta/pull/117), @radhofan)
+- **Contributors: a role between editor and read-only.** Owners can add someone to a space as a
+  contributor (Settings › Space › Members, or `vasta space share --role contributor`).
+  Contributors see everything and comment, and change only the properties a type opens to them
+  (`contributors` on the property, set over the API for now), on every object or only where they
+  are the assignee. The server refuses everything else they try, from the app, a sync, the API,
+  an agent, a capture or Telegram: making or trashing objects, editing titles and text, tags,
+  covers, types, views, the space and its calendars, and uploads. The app does not yet hide what
+  they cannot change. ([#108](https://github.com/ariedotme/vasta/pull/108), @lugopt)
+- **Formulas: the other side of a relation, and project progress from its tasks.** A formula can
+  read the objects pointing to this one, by the name that side shows: on a project, `{Tasks}` is
+  the tasks whose Project relation points to it and `{Tasks.Estimate}` their estimates. A new
+  built-in field, Done, is true when an object's status is in the done category, and `countif()`
+  counts the values equal to one, so a project's progress reads
+  `countif({Tasks.Done}, true) / count({Tasks})`. Sorting and filtering by such a formula work as
+  with any other. ([#107](https://github.com/ariedotme/vasta/pull/107), @lugopt)
+
+### Changed
+
+- **Menus on a phone come up from the bottom.** The small pop-up menus and pickers (a page's More
+  menu, Sort, Group, date and property pickers, right-click and long-press menus) are now a sheet
+  along the bottom of the screen, within reach of your thumb: a grab handle, rows at least 44px
+  high and a dimmed page behind it. Tap the dimmed area, pull the handle down, or press Back to
+  close it; a submenu slides in with a Back row at its top. On a larger screen, and in a narrow window
+  used with a mouse, nothing changes.
+  ([#116](https://github.com/ariedotme/vasta/pull/116), @bokehsec)
+
+## 0.16.0 (2026-12-14)
+
+> **Check your scripts if they call the MCP tools** (directly, or with `vasta tool`). Agents read
+> the tools' descriptions and need nothing.
+>
+> - `list_types`: `properties` is now a list of names (`["Author", "Rating"]`), not of objects, and
+>   the required ones are named in `required`. Pass `full: true` for the answer as it was, or
+>   `type: "Book"` for one type in full.
+> - `recall` with a `topic`: context objects carry a `preview` instead of `text`, `properties` and
+>   `tags`. Pass `full: true` for those.
+>
+> Update the `vasta` command together with the server: an older one lists types without their
+> properties' names.
+
+### Added
+
+- **An icon color for each object** ([#92](https://github.com/ariedotme/vasta/issues/92)). Next to
+  the icon picker, **Icon color** gives one object's icon a color of its own (a red client's
+  folder, say); **Type’s color** goes back to its type's. It shows wherever the object's icon does:
+  the sidebar, lists, cards, mentions, embeds, whiteboards, dashboards, the calendar, the breadcrumb
+  and ⌘K. Objects an agent already colored through the MCP now show that color too.
+  ([#110](https://github.com/ariedotme/vasta/pull/110), @lugopt)
+- **Sign in with your identity provider.** A server can offer **Continue with …** on the login
+  screen for an OpenID Connect provider (tested with Pocket ID), once its settings turn
+  it on (`OIDC_*`, docs/deploy.md). Each person connects their own account in **Settings › Single
+  Sign-On**, confirming with their password; nobody is connected by name or email, and signing in
+  never creates an account. Changing a password disconnects it, and says so. Details and limits:
+  docs/accounts.md. ([#112](https://github.com/ariedotme/vasta/pull/112), @bokehsec)
 
 ### Changed
 
@@ -32,9 +91,30 @@ GitHub release page.
   `javascript:…` used to show as a link. The desktop app asks before it opens a link in another
   app for the newly opened types ("Open", "Always Open" for that type, "Cancel"); web, mail and
   phone links open as before. ([#104](https://github.com/ariedotme/vasta/pull/104), @bokehsec)
+- **Agents call `recall` less, and it answers with less.** The MCP no longer tells agents to start
+  every session with `recall`: only when a task depends on your life, preferences or notes, once a
+  session, and not for code or technical questions. With a topic, the related notes come first and
+  each agent context page comes as a short preview instead of its whole text; without a topic, or
+  with the new `full: true`, the text comes as before.
+- **Shorter answers for agents.** `list_types` gives each type's properties by name, and in full
+  (kinds, options) for one `type` or with `full: true`. Every MCP tool now answers in JSON without
+  indentation, which is about a third smaller in a long list. Scripts that read these answers may
+  need a change: see the note at the top.
 
 ### Fixed
 
+- **`recall` finds notes about a topic of several words.** It only returned notes with every word
+  of the topic, so "nutrition diet goals protein" often found nothing. Notes with some of the
+  words now fill the rest of the list, the best matches first. Search in the app and the `search`
+  tool are unchanged.
+- **Quick capture with Ctrl+Enter puts the cursor where a template puts it.** An object made from a
+  template with `{{cursor}}` now opens with the cursor at that place, as it does when made from the
+  app. ([#113](https://github.com/ariedotme/vasta/pull/113), @jay23606)
+- **A file dropped on a note is embedded.** Dropping a file on the text inserts it there. Dropping
+  it on the rest of the note — the title, the margin, or the space under a short note — inserts it
+  at the end. A note that is only an empty line becomes the file. The file is not opened in the tab,
+  and the desktop app no longer keeps the drop to itself.
+  ([#105](https://github.com/ariedotme/vasta/pull/105), @Axl-D)
 - **Subscribed calendars: times without a zone follow the feed's zone.** A feed that names its
   zone (X-WR-TIMEZONE, as some calendar services write it) and gives times without one had them
   read in your zone instead, so a team's 9:00 practice in another zone showed at 9:00 yours. A
