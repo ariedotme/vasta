@@ -6,6 +6,19 @@ GitHub release page.
 
 ## Unreleased
 
+### Added
+
+- **A bar along the bottom of a phone.** Today, Tasks, Inbox, Calendar and Search are one tap away
+  at the bottom of the screen, the place you are on marked; a tap on the one you are on takes you
+  back to the top of its page (the calendar to today). A round New button above it on the right
+  makes a new object of the type whose page is open, or asks which type, as New in the sidebar
+  does. The bar goes while the keyboard is up, and the menu at the top left still opens the
+  sidebar. Search moved from the top bar into it. On a whiteboard the New button stays away, so
+  the board's zoom and undo buttons are free (in full screen the bar does too), and so it does
+  where you answer a reminder or save something shared to Vasta. On a larger screen, and in a
+  narrow window used with a mouse, nothing changes.
+  ([#120](https://github.com/ariedotme/vasta/pull/120), @bokehsec)
+
 ## 0.17.0 (2026-12-25)
 
 ### Added

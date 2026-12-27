@@ -295,7 +295,9 @@ try {
   await current?.screenshot({ path: shot }).catch(() => {})
   console.log('screenshot:', shot)
   if (problems.length) console.log(problems.join('\n'))
-  throw error
+  // WebKit's run ends with process.exit below, which would drop the error and its exit code.
+  console.error(error)
+  process.exitCode = 1
 } finally {
   await launched?.close()
   // WebKit's persistent contexts close with their pages.

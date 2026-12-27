@@ -187,7 +187,7 @@ function remaining(deletedAt: string) {
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl px-4 py-8 sm:px-8 md:py-12">
+  <div class="mx-auto max-w-3xl px-4 pb-24 pt-8 sm:px-8 md:py-12">
     <div class="flex flex-wrap items-center gap-3">
       <AppIcon fallback="ph:trash" :size="26" class="text-ink-soft" />
       <h1 class="text-2xl font-semibold">{{ t('common.trash') }}</h1>

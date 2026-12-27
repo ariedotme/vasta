@@ -69,7 +69,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', onScroll))
 </script>
 
 <template>
-  <div ref="root" class="mx-auto flex max-w-5xl gap-10 px-4 py-8 sm:px-8 md:py-12">
+  <div ref="root" class="mx-auto flex max-w-5xl gap-10 px-4 pb-24 pt-8 sm:px-8 md:py-12">
     <nav class="sticky top-12 hidden h-fit w-48 shrink-0 lg:block" :aria-label="t('settings.sectionsAria')">
       <h1 class="mb-4 px-2.5 text-2xl font-bold tracking-tight">{{ t('common.settings') }}</h1>
       <button

@@ -248,6 +248,10 @@ export const ui = reactive({
   captureOpen: false,
   /** The sidebar drawer on phones. */
   sidebarOpen: false,
+  /** A whiteboard fills the page (ObjectPage sets it): its zoom buttons have the corner the phone's New button takes. */
+  whiteboardPage: false,
+  /** A whiteboard is in full screen (ObjectPage sets it): the phone's bar is away. */
+  whiteboardFull: false,
   /** The sidebar put away on wider screens (⌘\), remembered on this device. */
   sidebarCollapsed: readFlag(SIDEBAR_KEY),
   /** The keyboard shortcuts dialog (⌘/). */

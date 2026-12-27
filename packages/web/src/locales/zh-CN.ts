@@ -177,6 +177,8 @@ export const zhCN: Messages = {
 
   // Navigation: TopBar, Sidebar, CommandPalette, NotificationBell -------------
   'nav.location': '当前位置',
+  'nav.places': '位置',
+  'nav.inboxShort': '收件箱',
   'nav.showSidebar': '显示侧边栏（{keys}）',
   'nav.hideSidebar': '隐藏侧边栏（{keys}）',
   'nav.searchShortcut': '搜索（{keys}）',

@@ -36,6 +36,24 @@ area, a pull on the handle, Escape or Back. `PopoverMenu` and the context menu (
 are the two places that decide it, so a new menu built on them gets it for free; a context menu's
 submenu takes the sheet's list place, headed by a Back row. Desktop keeps the anchored pop-up.
 
+**Phone bar**: on a touch phone (`isTouchPhone`; a narrow window with a mouse keeps the top bar's
+Search and has no bar) `PhoneBar` is fixed along the bottom (`z-20`, under the drawer's `z-30`,
+dialogs' `z-40` and sheets' `z-50`) with Today, Tasks, Inbox, Calendar and Search as icon and label,
+the open place in `text-accent` and `aria-current="page"` (the list is `lib/phone-places.ts`), and a
+52px round New button above it on the right. The room they take is set on the root in `App.vue`:
+`--phone-bar-space` (the safe area plus the bar) pads `<main>`, so a page that fills the screen (the
+calendar) ends at the bar and no page pads for it; `--phone-float-space` adds the button, for what
+floats above both (the toasts). A page that scrolls keeps its usual room at its end (`pb-24`), which
+clears the button. Both are only the safe area while the bar is hidden: with the on-screen keyboard
+up (`keyboardInset` over 80px, then `lib/keyboard.ts` makes its own room) or a whiteboard in full
+screen (`ui.whiteboardFull`: `<main>` is isolated, so nothing in it can cover the bar). New's sheet
+of types is not part of what hides: its filter takes the focus and brings the keyboard up.
+Whiteboards and dashboards fill `<main>` above the bar. On a whiteboard's page the New button is
+away (`ui.whiteboardPage`, set by `ObjectPage`): the board's zoom and undo buttons have that corner.
+It is away on the share page (`/share`) and a reminder's (`/remind/…`) too, which have their own
+buttons there. A page that scrolls in a box of its own marks it `data-page-scroll`, so a tap on the
+place you are on finds it (Today).
+
 **Sidebar top**: Calendar, Inbox and Tasks (⌘1, ⌘2, ⌘3, in that order), the places visited every
 day, above the user's sections; Tasks is never listed again among the types. Today is not a row:
 ⌘D ("day"), G then T.

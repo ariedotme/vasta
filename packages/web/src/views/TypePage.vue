@@ -30,7 +30,7 @@ import { groupOptions, queryContext } from '../lib/query.ts'
 import { keysOf } from '../lib/shortcuts.ts'
 import { meId, sharedSpace } from '../lib/people.ts'
 import { loadWorkspace, primeSummaries, replaceType, typesById, unsavedTypes, workspace } from '../lib/state.ts'
-import { createFromTemplate, currentTemplates, loadTemplates, newTemplate, templatesOf } from '../lib/templates.ts'
+import { createFromTemplate, createNew, loadTemplates, newTemplate, templatesOf } from '../lib/templates.ts'
 import { copyObjectLink, openObject } from '../lib/open.ts'
 import { METRICS_VIEW, resolveView, viewItem } from '../lib/view-pins.ts'
 
@@ -472,12 +472,7 @@ const currentLayout = computed(() => layouts.value.find((l) => l.layout === view
 const typeTemplates = computed(() => (type.value ? templatesOf(type.value.id) : []))
 const defaultTemplate = computed(() => typeTemplates.value.find((tpl) => tpl.template?.kind === 'template' && tpl.template.default))
 
-async function createNew() {
-  const typeObj = type.value
-  if (!typeObj) return
-  await currentTemplates()
-  void createFromTemplate(typeObj, defaultTemplate.value)
-}
+const newOfType = () => type.value && createNew(type.value)
 
 async function newMenu(event: MouseEvent) {
   if (!type.value) return
@@ -511,7 +506,7 @@ async function newMenu(event: MouseEvent) {
         <AppIcon fallback="ph:dots-three" :size="18" />
       </button>
       <div class="flex shrink-0 items-stretch rounded-lg bg-ink text-sm font-medium text-surface" data-new-split>
-        <button class="flex items-center gap-1.5 rounded-l-lg px-3 py-1.5 hover:opacity-90" :title="defaultTemplate ? t('views.newTypeFromTemplate', { type: typeName(type), template: defaultTemplate.template!.name }) : t('nav.newOfType', { type: typeName(type) })" @click="createNew">
+        <button class="flex items-center gap-1.5 rounded-l-lg px-3 py-1.5 hover:opacity-90" :title="defaultTemplate ? t('views.newTypeFromTemplate', { type: typeName(type), template: defaultTemplate.template!.name }) : t('nav.newOfType', { type: typeName(type) })" @click="newOfType">
           <AppIcon fallback="ph:plus" /> <span class="max-sm:hidden">{{ t('nav.newOfType', { type: typeName(type) }) }}</span>
         </button>
         <button class="grid place-items-center rounded-r-lg border-l border-surface/25 px-1.5 hover:opacity-90" :title="t('views.templates')" :aria-label="t('views.newFromTemplateAria')" @click="newMenu">

@@ -177,6 +177,8 @@ export const es: Messages = {
 
   // Navigation: TopBar, Sidebar, CommandPalette, NotificationBell -------------
   'nav.location': 'Ubicación',
+  'nav.places': 'Lugares',
+  'nav.inboxShort': 'Entrada',
   'nav.showSidebar': 'Mostrar barra lateral ({keys})',
   'nav.hideSidebar': 'Ocultar barra lateral ({keys})',
   'nav.searchShortcut': 'Buscar ({keys})',

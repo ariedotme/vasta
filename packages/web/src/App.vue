@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { ObjectType } from '@vasta/core'
 import AppSidebar from './components/AppSidebar.vue'
@@ -10,6 +10,7 @@ import AppToast from './components/AppToast.vue'
 import NewTypeDialog from './components/NewTypeDialog.vue'
 import OfflineBanner from './components/OfflineBanner.vue'
 import PasswordDialog from './components/PasswordDialog.vue'
+import PhoneBar from './components/PhoneBar.vue'
 import QuickCapture from './components/QuickCapture.vue'
 import ReminderDialog from './components/ReminderDialog.vue'
 import ShortcutsDialog from './components/ShortcutsDialog.vue'
@@ -20,11 +21,12 @@ import { reminderEditor } from './lib/insistent.ts'
 import { t } from './lib/i18n.ts'
 import { closeTakeover, listenToDesktop, trafficLights } from './lib/platform.ts'
 import { keepsCaretAboveKeyboard } from './lib/keyboard.ts'
+import { phoneBarShown, phoneBarSpace, phoneFloatSpace } from './lib/phone-places.ts'
 import { keepsScroll } from './lib/scroll-memory.ts'
 import { installShortcuts } from './lib/shortcuts.ts'
 import { checkSession, session } from './lib/session.ts'
 import { ui, workspace } from './lib/state.ts'
-import { isInstalledApp, isPhone, startsDrawerSwipe } from './lib/viewport.ts'
+import { isInstalledApp, isPhone, isTouchPhone, keyboardInset, startsDrawerSwipe } from './lib/viewport.ts'
 import LoginView from './views/LoginView.vue'
 
 const route = useRoute()
@@ -66,6 +68,15 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 onBeforeUnmount(installShortcuts())
+// The bottom bar and its New button (PhoneBar): the room they take is set here, on the root so the
+// toasts (teleported to <body>) read it too. <main> ends at the bar; AppToast floats above the button.
+// A touch phone only: a narrow window with a mouse keeps the sidebar's New and the top bar's Search.
+// A whiteboard in full screen has the whole screen: <main> is isolated, so it can't cover the bar itself.
+const barShown = computed(() => phoneBarShown(isTouchPhone.value, keyboardInset.value) && !ui.whiteboardFull)
+watchEffect(() => {
+  document.documentElement.style.setProperty('--phone-bar-space', phoneBarSpace(barShown.value))
+  document.documentElement.style.setProperty('--phone-float-space', phoneFloatSpace(barShown.value))
+})
 const main = ref<HTMLElement | null>(null)
 onBeforeUnmount(keepsScroll(router, () => main.value))
 onBeforeUnmount(keepsCaretAboveKeyboard())
@@ -119,7 +130,7 @@ function onTouchEnd(event: TouchEvent) {
           <main
             ref="main"
             data-drag-scroll
-            class="isolate min-h-0 min-w-0 flex-1 overflow-y-auto bg-surface pb-[env(safe-area-inset-bottom)] md:mb-2 md:mr-2 md:rounded-xl md:border md:border-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]"
+            class="isolate min-h-0 min-w-0 flex-1 overflow-y-auto bg-surface pb-[var(--phone-bar-space)] md:mb-2 md:mr-2 md:rounded-xl md:border md:border-line md:shadow-[0_1px_3px_rgb(0_0_0/0.04)]"
             :class="ui.sidebarCollapsed ? 'md:ml-2' : ''"
           >
             <RouterView :key="$route.fullPath.split('?')[0]" />
@@ -131,6 +142,7 @@ function onTouchEnd(event: TouchEvent) {
     <CommandPalette />
     <ContextMenuHost />
     <DialogHost />
+    <PhoneBar v-if="isTouchPhone" :shown="barShown" />
     <AppToast />
     <PasswordDialog v-if="ui.passwordOpen" />
     <QuickCapture v-if="ui.captureOpen" />

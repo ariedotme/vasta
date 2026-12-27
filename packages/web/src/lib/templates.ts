@@ -119,6 +119,12 @@ export async function createFromTemplate(type: ObjectType, template: ObjectRecor
   }
 }
 
+/** A type's page "+" : a new object from the type's default template (blank when it has none). */
+export async function createNew(type: ObjectType): Promise<void> {
+  await currentTemplates()
+  void createFromTemplate(type, templatesOf(type.id).find((tpl) => tpl.template?.kind === 'template' && tpl.template.default))
+}
+
 /**
  * What an empty object gets from a template ("Start from a template" on a new object), its
  * questions asked; the page writes it (its text through the editor's document). What the user
