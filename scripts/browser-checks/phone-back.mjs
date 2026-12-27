@@ -120,7 +120,7 @@ try {
   })
 
   await scenario('Back with the command palette open closes it; the list stays', async (list) => {
-    await page.locator('header button[title^="Search"]').click()
+    await page.locator('[data-phone-bar] [data-place=search]').click()
     await page.locator(palette).waitFor()
     await back()
     await gone(palette, 'Back closes the command palette')
@@ -128,7 +128,7 @@ try {
   })
 
   await scenario('Back with a dialog open (New type, from the palette) closes it; the list stays; the next Back leaves the list', async (list) => {
-    await page.locator('header button[title^="Search"]').click()
+    await page.locator('[data-phone-bar] [data-place=search]').click()
     await page.locator(palette).fill('new type')
     await sleep(400)
     await page.keyboard.press('Enter')

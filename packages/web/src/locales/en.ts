@@ -177,6 +177,8 @@ export const en = {
 
   // Navigation: TopBar, Sidebar, CommandPalette, NotificationBell -------------
   'nav.location': 'Location',
+  'nav.places': 'Places',
+  'nav.inboxShort': 'Inbox',
   'nav.showSidebar': 'Show sidebar ({keys})',
   'nav.hideSidebar': 'Hide sidebar ({keys})',
   'nav.searchShortcut': 'Search ({keys})',

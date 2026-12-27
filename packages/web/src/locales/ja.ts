@@ -177,6 +177,8 @@ export const ja: Messages = {
 
   // Navigation: TopBar, Sidebar, CommandPalette, NotificationBell -------------
   'nav.location': '現在地',
+  'nav.places': '場所',
+  'nav.inboxShort': '受信箱',
   'nav.showSidebar': 'サイドバーを表示 ({keys})',
   'nav.hideSidebar': 'サイドバーを非表示 ({keys})',
   'nav.searchShortcut': '検索 ({keys})',

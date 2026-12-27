@@ -177,6 +177,8 @@ export const ptBR: Messages = {
 
   // Navigation ----------------------------------------------------------------
   'nav.location': 'Localização',
+  'nav.places': 'Lugares',
+  'nav.inboxShort': 'Entrada',
   'nav.showSidebar': 'Mostrar barra lateral ({keys})',
   'nav.hideSidebar': 'Ocultar barra lateral ({keys})',
   'nav.searchShortcut': 'Buscar ({keys})',

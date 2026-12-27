@@ -455,7 +455,7 @@ const openNote = (day: string) => {
     </header>
 
     <div class="flex min-h-0 flex-1">
-      <div class="min-w-0 flex-1" :class="view === 'day' ? 'overflow-y-auto' : ''">
+      <div class="min-w-0 flex-1" :class="view === 'day' ? 'overflow-y-auto' : ''" :data-page-scroll="view === 'day' || undefined">
         <MonthGrid
           v-if="view === 'month'"
           :days="days"

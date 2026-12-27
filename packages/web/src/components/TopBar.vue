@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The bar above the page: back and forward, where you are (an object's type, then the object),
-// and New and Search when the sidebar is put away. On phones: the menu, the page and Search.
+// and New and Search when the sidebar is put away. On phones: the menu and the page; Search is in
+// the bottom bar (PhoneBar).
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { ColorName, Icon, ObjectType } from '@vasta/core'
@@ -11,7 +12,7 @@ import { trafficLights } from '../lib/platform.ts'
 import { keysOf, toggleSidebar } from '../lib/shortcuts.ts'
 import { summaryOf, typesById, ui, workspace } from '../lib/state.ts'
 import { objectColor } from '../lib/tags.ts'
-import { isPhone } from '../lib/viewport.ts'
+import { isPhone, isTouchPhone } from '../lib/viewport.ts'
 import AppIcon from './AppIcon.vue'
 import NotificationBell from './NotificationBell.vue'
 import TypeIcon from './TypeIcon.vue'
@@ -118,7 +119,7 @@ const button = 'grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-fai
     <template v-if="isPhone || ui.sidebarCollapsed">
       <button v-if="!isPhone" ref="newButton" :class="button" :title="t('common.new')" @click="newOpen = !newOpen"><AppIcon fallback="ph:plus" :size="17" /></button>
       <NotificationBell v-if="isPhone" :button-class="button" :size="21" placement="bottom-end" />
-      <button :class="button" :title="t('nav.searchShortcut', { keys: keysOf('search') })" @click="ui.paletteOpen = true">
+      <button v-if="!isTouchPhone" :class="button" :title="t('nav.searchShortcut', { keys: keysOf('search') })" @click="ui.paletteOpen = true">
         <AppIcon fallback="ph:magnifying-glass" :size="isPhone ? 21 : 17" />
       </button>
       <PopoverMenu v-model:open="newOpen" :anchor="newButton" placement="bottom-end">

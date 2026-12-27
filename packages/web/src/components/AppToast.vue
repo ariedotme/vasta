@@ -36,7 +36,7 @@ async function runAction() {
 
 <template>
   <Teleport to="body">
-    <div class="pointer-events-none fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-max max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2">
+    <div class="pointer-events-none fixed bottom-[calc(1rem+var(--phone-float-space))] left-1/2 z-50 flex w-max max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2">
       <div v-if="notice" class="pointer-events-auto flex max-w-full items-center gap-2 rounded-xl border border-line bg-surface py-1.5 pl-3 pr-1.5 text-sm shadow-lg" role="status">
         <span class="min-w-0 flex-1">{{ notice.message }}</span>
         <button
