@@ -6,6 +6,11 @@ GitHub release page.
 
 ## Unreleased
 
+### Fixed
+
+- **A new comment scrolls into view after you send it.** On a long thread it could land below the
+  fold, so it looked as if nothing had been posted.
+
 ## 0.17.0 (2026-12-25)
 
 ### Added

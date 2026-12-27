@@ -9,6 +9,7 @@ import { api } from '../lib/api.ts'
 import { formatRelative } from '../lib/format.ts'
 import { formatLocale, t } from '../lib/i18n.ts'
 import { mod } from '../lib/shortcuts.ts'
+import { scrollLastIntoView } from '../lib/scroll-to-last.ts'
 import { meId, people, personName, sharedSpace } from '../lib/people.ts'
 import { lastError, primeFromObject } from '../lib/state.ts'
 import AppIcon from './AppIcon.vue'
@@ -46,6 +47,7 @@ async function change(apply: (object: ObjectRecord) => void) {
 const draft = ref('')
 const box = ref<HTMLTextAreaElement | null>(null)
 const sending = ref(false)
+const list = ref<HTMLOListElement | null>(null)
 async function send() {
   const text = draft.value.trim()
   const me = meId()
@@ -55,6 +57,9 @@ async function send() {
   draft.value = ''
   sending.value = false
   mention.value = null
+  // The new comment is last; it can sit below the fold when the thread is long.
+  await nextTick()
+  scrollLastIntoView(list.value)
 }
 
 // @ offers the members whose username or name starts with what follows it.
@@ -154,7 +159,7 @@ function pieces(text: string): Piece[] {
     <h2 class="mb-3 flex items-center gap-1.5 text-sm font-semibold text-ink-soft">
       {{ t('comments.title') }} <span v-if="comments.length" class="font-normal text-ink-faint">{{ comments.length }}</span>
     </h2>
-    <ol class="space-y-4">
+    <ol ref="list" class="space-y-4">
       <li v-for="comment in comments" :key="comment.id" class="group/comment flex gap-2.5">
         <PersonAvatar :id="comment.author" :size="26" class="mt-0.5" />
         <div class="min-w-0 flex-1">
