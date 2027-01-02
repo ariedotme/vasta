@@ -46,14 +46,14 @@ Code and Codex).
 | `create_type` | A new type in a space: `name`, `plural`, `description` (how its objects are written, which agents follow), `icon`, `color`, `rules` (`cover`, `tags`) and `properties` to add, each described in words: `name`, `kind` (`text`, `rich-text`, `number`, `checkbox`, `url`, `date`, `select` with `options`, `person`, `relation` with `to`, type names), `required`, `multiple`, `withTime`. A name the space already has is refused |
 | `update_type` | Change a type (`type` by name or id): name, plural, description, icon, color, rules, and properties to add. Properties are never removed or changed by agents: that is the user's, in the type's settings |
 | `search` | Full-text search over titles and text |
-| `get_object` | An object: type (and `typeDescription`), properties in words, tags (nested ones as paths), text fields as Markdown, backlinks (`id`, `title`, `kind`), `coverUrl`, `icon`, `color`, `pinned`, `agentContext`, who wrote it and through which agent, and what its type's rules say it lacks (`missing`) |
+| `get_object` | An object: type (and `typeDescription`), `aliases`, properties in words, tags (nested ones as paths), text fields as Markdown, backlinks (`id`, `title`, `kind`), `coverUrl`, `icon`, `color`, `pinned`, `agentContext`, who wrote it and through which agent, and what its type's rules say it lacks (`missing`) |
 | `get_daily_note` | A day's note (today by default, in the user's time zone), or `id: null` when it does not exist |
 | `write_daily_note` | Append Markdown to a day’s note, creating it with that text if needed |
 | `query` | Objects of some types, filtered and sorted like a query in the app |
 | `list_inbox` | Items captured lately (Telegram, quick capture, agents…) |
 | `list_templates` | The space's templates (by type, the default marked) and snippets, with the questions they ask |
 | `create_object` | A new object of a type, with properties and Markdown text; it starts from the type's default template, or `template` by name (`"blank"`: none), its questions answered by `answers`; `tags`, `icon` and `color` too |
-| `update_object` | Title, properties (null clears one), tags (`tagsMode` add, remove or replace), icon, color and text: append (default), prepend or replace |
+| `update_object` | Title, aliases, properties (null clears one), tags (`tagsMode` add, remove or replace), icon, color and text: append (default), prepend or replace |
 | `set_pinned` | Pin an object in the first sidebar section or unpin it from every section |
 | `set_agent_context` | Mark an object as agent context (what `recall` returns every time) or unmark it |
 | `trash_object` | Move an object to the trash, where the user can restore it for 30 days; agents never delete for good |
@@ -155,6 +155,16 @@ The app uploads a local cover through the existing image upload flow. It stores 
 a media object and sets the cover to its authenticated `/media/<key>` URL. CLI and MCP cover
 writes currently accept remote URLs. Local-file support would need an authenticated upload
 operation that receives the bytes. An MCP server cannot resolve paths on the client's device.
+
+### Aliases
+
+An object's **Aliases** row shows other names used in search and links. Add a name, select
+one to rename it, or remove it with the × beside it. A comma can be part of a name.
+
+`get_object` returns the list in `aliases`. To replace it, call `update_object` with
+`{"id":"page-id","aliases":["NYC","New York, NY"]}`. Names are trimmed, blank names are
+rejected and repeated names are kept only once. Omit the field to keep the existing names
+or pass `"aliases": []` to clear them.
 
 ### Tags, icons and colors
 

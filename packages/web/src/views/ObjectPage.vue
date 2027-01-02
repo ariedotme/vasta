@@ -551,6 +551,29 @@ function removeTag(id: string) {
   changed()
 }
 
+async function editAlias(index?: number) {
+  const current = object.value
+  if (!current || current.deletedAt) return
+  const previous = index === undefined ? undefined : current.aliases[index]
+  const alias = await promptDialog({
+    title: index === undefined ? t('object.addAlias') : t('common.renameAction'),
+    value: previous,
+    confirmLabel: index === undefined ? t('common.add') : t('common.save'),
+  })
+  // The page can close or a sync can replace the name while the prompt is open.
+  if (!alias || !article.value || current !== object.value || current.deletedAt || current.aliases.includes(alias)) return
+  if (index === undefined) current.aliases.push(alias)
+  else if (current.aliases[index] === previous) current.aliases[index] = alias
+  else return
+  changed()
+}
+
+function removeAlias(index: number) {
+  if (!object.value || object.value.deletedAt) return
+  object.value.aliases.splice(index, 1)
+  changed()
+}
+
 // Icon ---------------------------------------------------------------------
 const iconAnchor = ref<HTMLElement | null>(null)
 const iconOpen = ref(false)
@@ -957,6 +980,23 @@ async function startFrom(template: ObjectRecord) {
       </div>
 
       <div v-if="(valueFields.length || type) && info?.kind !== 'snippet'" class="mt-6">
+        <div v-if="!info && (object.aliases.length || !object.deletedAt)" class="vasta-prop-row">
+          <div class="vasta-prop-name">
+            <AppIcon fallback="ph:text-aa" class="text-ink-faint" />
+            <span class="truncate">{{ t('object.aliases') }}</span>
+          </div>
+          <div class="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-1.5 px-2">
+            <span v-for="(alias, index) in object.aliases" :key="index" class="inline-flex max-w-full items-center gap-1 rounded-md bg-hover px-1.5 py-0.5 text-sm">
+              <button class="truncate enabled:hover:underline" :disabled="!!object.deletedAt" :title="object.deletedAt ? alias : t('common.renameAction') + ' ' + alias" @click="editAlias(index)">{{ alias }}</button>
+              <button v-if="!object.deletedAt" class="shrink-0 text-ink-faint hover:text-ink" :aria-label="t('common.remove') + ' ' + alias" @click="removeAlias(index)">
+                <AppIcon fallback="ph:x" :size="12" />
+              </button>
+            </span>
+            <button v-if="!object.deletedAt" class="rounded-md px-1.5 py-0.5 text-sm text-ink-faint hover:bg-hover hover:text-ink" :aria-label="t('object.addAlias')" @click="editAlias()">
+              {{ object.aliases.length ? '+' : t('common.add') }}
+            </button>
+          </div>
+        </div>
         <div v-if="showOwnDate" class="vasta-prop-row">
           <div class="vasta-prop-name">
             <AppIcon fallback="ph:calendar-blank" class="text-ink-faint" />

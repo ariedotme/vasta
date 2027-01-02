@@ -154,7 +154,8 @@ on this device.
 
 Claude Code, Codex and scripts read and write your notes through an MCP endpoint and the `vasta`
 command: search, query, make objects, capture, log habits. They act as you, with a token you can
-revoke. Vasta has no AI inside and keeps no model keys.
+revoke. Add aliases on an object's page to find it by other names, or read and edit the same
+aliases through MCP. Vasta has no AI inside and keeps no model keys.
 
 [Agents →](docs/agents.md)
 

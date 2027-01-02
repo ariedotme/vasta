@@ -656,6 +656,8 @@ export const es: Messages = {
   'object.deleteSnippet': 'Eliminar fragmento…',
   'object.startFromTemplate': 'Empezar desde una plantilla:',
   'object.addTags': 'Añadir etiquetas',
+  'object.aliases': 'Alias',
+  'object.addAlias': 'Añadir alias',
   'object.newTag': 'Nueva etiqueta',
   'object.color': 'Color',
   'object.colorFrom': 'De {name}',

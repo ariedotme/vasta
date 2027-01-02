@@ -656,6 +656,8 @@ export const ja: Messages = {
   'object.deleteSnippet': 'スニペットを削除…',
   'object.startFromTemplate': 'テンプレートから開始:',
   'object.addTags': 'タグを追加',
+  'object.aliases': '別名',
+  'object.addAlias': '別名を追加',
   'object.newTag': '新しいタグ',
   'object.color': '色',
   'object.colorFrom': '「{name}」から継承',

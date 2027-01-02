@@ -60,6 +60,28 @@ async function setup() {
 }
 
 describe('MCP endpoint', () => {
+  it('reads existing aliases, replaces them for search and clears them only when asked', async () => {
+    const { call, store } = await setup()
+    const { id } = await call('create_object', { type: 'Page', title: 'Plan' })
+    store.putObject({ ...store.getObject(id)!, aliases: ['Roadmap'] })
+    expect((await call('get_object', { id })).aliases).toEqual(['Roadmap'])
+    expect((await call('update_object', { id, title: 'New plan' })).aliases).toEqual(['Roadmap'])
+
+    const updated = await call('update_object', { id, aliases: [' Milestones ', '年度, 计划', 'Milestones'] })
+    expect(updated.aliases).toEqual(['Milestones', '年度, 计划'])
+    expect((await call('get_object', { id })).aliases).toEqual(updated.aliases)
+    expect((await call('search', { query: 'Milestones' })).map((o: { id: string }) => o.id)).toEqual([id])
+    expect(await call('search', { query: 'Roadmap' })).toEqual([])
+
+    for (const aliases of ['title', [false], ['One', ' '], null]) {
+      await expect(call('update_object', { id, title: 'Invalid', aliases })).rejects.toThrow()
+    }
+    expect(store.getObject(id)).toMatchObject({ title: 'New plan', aliases: updated.aliases })
+    expect((await call('update_object', { id, aliases: [] })).aliases).toEqual([])
+    expect(store.getObject(id)!.aliases).toEqual([])
+    expect(await call('search', { query: 'Milestones' })).toEqual([])
+  })
+
   it('assigns tasks to members by username and finds what is assigned to the user', async () => {
     const { store, app, call } = await setup()
     const ana = asUser(app, store, { username: 'ana', spaces: ['s'] })

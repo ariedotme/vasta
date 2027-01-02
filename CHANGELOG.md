@@ -6,6 +6,12 @@ GitHub release page.
 
 ## Unreleased
 
+### Added
+
+- **Object aliases.** Add, rename and remove alternate names on an object's page. Agents can
+  read and replace those names with `get_object` and `update_object`
+  ([#124](https://github.com/ariedotme/vasta/pull/124), @Bynlk).
+
 ## 0.17.0 (2026-12-25)
 
 ### Added

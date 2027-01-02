@@ -718,6 +718,7 @@ export class AgentTools {
     return {
       id: object.id,
       title: object.title,
+      aliases: object.aliases,
       type: type?.name ?? '',
       // The user's own description of the type: how they want its objects written.
       ...(type?.description ? { typeDescription: type.description } : {}),
@@ -1196,6 +1197,7 @@ export class AgentTools {
     id: Id
     coverUrl?: string | null
     title?: string
+    aliases?: string[]
     properties?: Record<string, unknown>
     markdown?: string
     mode?: 'append' | 'prepend' | 'replace'
@@ -1212,6 +1214,7 @@ export class AgentTools {
     if (input.coverUrl === null) delete object.coverUrl
     else if (input.coverUrl !== undefined) object.coverUrl = this.coverUrl(input.coverUrl)
     if (input.title !== undefined) object.title = input.title.trim()
+    if (input.aliases !== undefined) object.aliases = [...new Set(input.aliases)]
     this.looks(object, input)
     const tags: ObjectRecord[] = []
     if (input.tags) object.tagIds = this.retag(object, input.tags, input.tagsMode ?? 'add', tags)
