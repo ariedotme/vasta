@@ -656,6 +656,8 @@ export const ptBR: Messages = {
   'object.deleteSnippet': 'Excluir trecho…',
   'object.startFromTemplate': 'Começar de um modelo:',
   'object.addTags': 'Adicionar tags',
+  'object.aliases': 'Nomes alternativos',
+  'object.addAlias': 'Adicionar nome alternativo',
   'object.newTag': 'Nova tag',
   'object.color': 'Cor',
   'object.colorFrom': 'De {name}',

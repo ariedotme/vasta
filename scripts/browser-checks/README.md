@@ -36,6 +36,7 @@ other addresses; never point them at the dev server on 5173/5174 or at productio
     node share-target.mjs [base] # Android PWA share target (needs built app on 5184 for the service worker): manifest share_target, multipart POST /share → 303 redirect → /share preview → captured into today's note with channel "share"
     node toggles.mjs [base]      # Tab nests under the line above (a toggle), ⇧Tab takes it out, /Toggle on a written line (MODE=json too)
     node todo.mjs [chromium|webkit] [base]   # to-do checkboxes sit level with their item's first line (one line, wrapped, nested)
+    node aliases.mjs [base]      # existing aliases, add, rename and remove on the object page, reload and search (MODE=json too)
     node icon-color.mjs [chromium|webkit] [base]   # an object's own icon color, picked next to the icon picker: the page, the type's list and ⌘K show it; Type's color takes it away
     node blockrefs.mjs [base]    # @Title#… mentions a block, @@ embeds one read-only; it follows edits; links open the block (MODE=json too)
     node channels.mjs [base]     # Settings › Capture channels and Telegram's chats (the bot's state faked)

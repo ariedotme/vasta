@@ -656,6 +656,8 @@ export const zhCN: Messages = {
   'object.deleteSnippet': '删除文本片段…',
   'object.startFromTemplate': '从模板开始：',
   'object.addTags': '添加标签',
+  'object.aliases': '别名',
+  'object.addAlias': '添加别名',
   'object.newTag': '新建标签',
   'object.color': '颜色',
   'object.colorFrom': '继承自 {name}',

@@ -300,7 +300,7 @@ export function mcpServer(tools: AgentTools, version: string): McpServer {
     'get_object',
     {
       title: 'Get object',
-      description: "An object: type (and the user's description of it), icon, color, properties, tags (nested ones as paths, \"recipe/breakfast\"), its text fields as Markdown, what links to it (backlinks: id, title, kind), who wrote it and through which agent (createdVia, updatedVia), and what its type's rules say it lacks (missing). The id is in vasta://o/<id> links and in other tools' results.",
+      description: "An object: type (and the user's description of it), aliases, icon, color, properties, tags (nested ones as paths, \"recipe/breakfast\"), its text fields as Markdown, what links to it (backlinks: id, title, kind), who wrote it and through which agent (createdVia, updatedVia), and what its type's rules say it lacks (missing). The id is in vasta://o/<id> links and in other tools' results.",
       inputSchema: { id: z.string() },
       annotations: READ,
     },
@@ -496,11 +496,12 @@ export function mcpServer(tools: AgentTools, version: string): McpServer {
     {
       title: 'Update object',
       description:
-        'Change an object: its title, icon, color, properties (null clears one), its tags (added by default; "tagsMode" "remove" takes them off, "replace" sets exactly these), and its text: Markdown appended (default), put before the text ("prepend"), or replacing it ("replace"). "field" picks a text field by name when the type has several.',
+        'Change an object: its title, aliases, icon, color, properties (null clears one), its tags (added by default; "tagsMode" "remove" takes them off, "replace" sets exactly these), and its text: Markdown appended (default), put before the text ("prepend"), or replacing it ("replace"). "field" picks a text field by name when the type has several.',
       inputSchema: {
         id: z.string(),
         coverUrl: z.string().nullable().optional().describe("HTTP(S) cover image URL, or null to remove it"),
         title: z.string().optional(),
+        aliases: z.array(z.string().trim().min(1)).optional().describe('Replace the alternate names used in search and links. Omit to keep them or pass [] to clear them.'),
         properties,
         markdown: z.string().optional(),
         mode: z.enum(['append', 'prepend', 'replace']).optional(),

@@ -656,6 +656,8 @@ export const en = {
   'object.deleteSnippet': 'Delete snippet…',
   'object.startFromTemplate': 'Start from a template:',
   'object.addTags': 'Add tags',
+  'object.aliases': 'Aliases',
+  'object.addAlias': 'Add alias',
   'object.newTag': 'New tag',
   'object.color': 'Color',
   'object.colorFrom': 'From {name}',
